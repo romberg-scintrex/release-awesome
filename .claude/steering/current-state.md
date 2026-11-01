@@ -673,3 +673,51 @@ on a fresh install; the second upgrades an existing single-owner `tools` table
 by adding `user_id`, backfilling it, and swapping the global unique constraint
 on `slug` for a composite one on `(user_id, slug)`. Both paths are needed, and
 each is a no-op in the situation the other handles.
+
+---
+
+## G22 — The `tools` table means two different things
+
+Found 2026-11-01, immediately after the migrations were applied to the live
+project and `/:username/tools` went up.
+
+All **15 rows** in `tools` are tech-stack entries — `gcp`, `golang`,
+`typescript`, `docker`, `kubernetes`, `react` and so on. Every one is
+`kind: "external"`. **There are zero `embedded` rows.**
+
+So the same fifteen rows are now rendered twice, with two different meanings:
+
+| Surface | What it shows them as |
+|---------|-----------------------|
+| `/:username` | a tech-stack **marquee**, via `getToolsByUsername()` |
+| `/:username/tools` | a **tools catalogue**, under a heading promising browser tools |
+
+Two consequences:
+
+1. **`/:username/tools` is currently misleading.** It offers "Google Cloud
+   Platform" as though it were something you could use, and every card says
+   "Opens elsewhere".
+2. **The nine embedded tool components are unreachable.** They are built,
+   tested and code-split, but no row's `component_key` points at any of them —
+   so [`specs/embedded-tools-platform`](../specs/embedded-tools-platform/tasks.md)
+   task 7.2, the production-build CSP verification, has nothing to open.
+
+**No column separates the two uses.** `kind` does not: the tech stack is
+`external`, and a legitimate link-out tool would be too. `category` is loose —
+the existing values are `Image`, `Developer` and `Utility`, applied to
+programming languages.
+
+This is [G16](#g16--single-owner-tables-have-no-owner)'s relative: one table
+carrying two concepts. It needs a product decision, not a patch:
+
+- **Separate the data** — a `tech_stack` table, or a column on `tools` that
+  says which it is. Costs a migration; makes both surfaces mean what they say.
+- **Filter the index** to rows with a `component_key`. One line, and honest —
+  the page would read "No tools published yet", which is true. But it hides
+  future genuine external tools.
+- **Drop `/:username/tools`** until there is tool content to put on it.
+
+Also noted while verifying: `MarqueeTech` and `getTools()` now have **no
+consumers at all**. The root `/` dropped the marquee when it became the
+platform homepage, and the tenant page renders its own. Both are dead code
+pending the decision above.

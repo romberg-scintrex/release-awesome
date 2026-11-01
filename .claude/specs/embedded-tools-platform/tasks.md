@@ -14,7 +14,7 @@ completeness test from the first commit.
     - **Baseline recorded 2026-11-01** on `development` @ `efa8456`: typecheck clean · lint 0 errors / 8 warnings · **10 test files, 147 tests passing** · `next build` succeeds · `.next/static/chunks` = 2.2 MB raw, 602.1 KB gzipped across 30 chunks
     - Cause was confirmed as pure `node_modules` desync: `npm install` changed neither `package.json` nor `package-lock.json`
     - Note: `next build` in Next.js 16 no longer prints per-route JS size, so bundle deltas must be measured from `.next/static/chunks`
-  - [ ] 0.2 Confirm the CSP deferral decision
+  - [x] 0.2 Confirm the CSP deferral decision
     - Read `design.md` §D1. If the decision to defer `ocr` and `background-remover` is being overturned, **stop**: that needs a CSP change, a self-hosted-asset plan, and a new ADR superseding ADR-010, none of which is in this task list
     - _Requirements: 5.1, 5.3, 5.4_
 

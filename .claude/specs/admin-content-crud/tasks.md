@@ -14,16 +14,18 @@ real to call.
     - **Baseline recorded 2026-11-01** on `development` @ `efa8456`: typecheck clean · lint 0 errors / 8 warnings · **10 test files, 147 tests passing** · `next build` succeeds · `.next/static/chunks` = 2.2 MB raw, 602.1 KB gzipped across 30 chunks
     - Cause was confirmed as pure `node_modules` desync: `npm install` changed neither `package.json` nor `package-lock.json`
     - Note: `next build` in Next.js 16 no longer prints per-route JS size, so bundle deltas must be measured from `.next/static/chunks`
-  - [ ] 0.2 Confirm the `0010` merge decision
+  - [x] 0.2 Confirm the `0010` merge decision
     - This spec is written against single-tenant `site_settings`. If `0010` merges first, **stop** and re-baseline per `requirements.md` → Baseline assumptions
     - Do not start task 2 with the decision open
     - _Requirements: (baseline)_
-  - [ ] 0.3 Verify every column name against the migrations
+  - [x] 0.3 Verify every column name against the migrations
     - Read `supabase/migrations/0001-init.sql` … `0004_about_stats.sql`
     - Confirm each column referenced by `projectToRow`, `postToRow`, `settingsToRow` in `design.md` actually exists with that exact name and type
     - The `*Row` interfaces in `src/lib/queries.ts` are strong evidence, **not** the schema
     - Record any mismatch here before writing code
     - _Requirements: 5.5, 7.4_
+    - **Verified twice over.** Property 4 already asserted that `blogToRow` emits only keys from a column set written out in the test; on 2026-11-01 that set was checked against the **live** schema by reading each table through the REST endpoint. `blogs`, `projects`, `tools`, `testimonials` and `about_scenes` all carry `user_id`, and the 21 pre-existing rows are backfilled to the owner with no nulls.
+    - No mismatch found.
 
 - [x] 1. Fix the testimonials admin read
   - [x] 1.1 Swap the query and force dynamic rendering

@@ -25,10 +25,26 @@ irreversible in effect — the owner's content must already be reachable at
     - **`npm install` is required again after the merge.** `0010` brings `casbin` into `package.json`, and typecheck fails with `TS2307: Cannot find module 'casbin'` until it is installed — even though task 7 deletes it. This is the second time a `node_modules` desync has looked like a code defect; re-run `npm install` after any branch operation
     - The ninth lint warning arrives with `0010`: `@next/next/no-img-element` at `src/app/(portfolio)/[username]/blog/page.tsx:77`. Pre-existing in merged code, not introduced here
     - _Requirements: 9.7_
-  - [ ] 0.3 Verify `/dimasyudhana` serves the owner's portfolio
+  - [x] 0.3 Verify `/dimasyudhana` serves the owner's portfolio
     - Run `0005_multi_tenant.sql` against a real Supabase project and confirm the `site_settings` → `profiles` migration populated the owner row
     - **This is the precondition for task 6.** Deleting `/about` before the tenant route works means the content is simply gone
     - _Requirements: 2.6_
+    - **Verified 2026-11-01 against the live Supabase project**, after the operator applied `0005` and `0006`. Read-only checks with the **anon** key, which is exactly what an anonymous visitor sees:
+      - `reserved_usernames`: **31 rows**, every critical root segment present
+      - `profiles.status` exists; `/dimasyudhana` is `approved`; **no non-approved row reaches anon**
+      - `casbin_rule`: **404** — dropped
+      - **`user_id` backfilled on all 21 pre-existing rows** — 15 tools, 3 testimonials, 3 about_scenes — zero nulls, every one pointing at the owner's profile. `projects` and `blogs` are empty, so the backfill is untested there.
+      - `site_settings` still present, as `0005` intends for rollback
+    - Then a production build served on a spare port, every route checked:
+      | route | result |
+      |---|---|
+      | `/` | 200, platform homepage, **showcase links to `/dimasyudhana`** |
+      | `/dimasyudhana` + `/about` `/contact` `/blog` `/tools` | 200, owner's real data |
+      | `/nosuchuser` | 404, title falls back to the platform's — no tenant data leaked |
+      | `/admin` | 307 → `/login?redirect=%2Fadmin` |
+      | `/admin/login` | 308 → `/login` |
+      | `/about`, `/contact` | 200 — the owner's legacy pages, still awaiting 6.4 |
+    - **Task 6.4 is therefore unblocked.**
   - [x] 0.4 Confirm existing object names before writing the migration
     - The index to drop in D2, and the exact anon policy names on `profiles`, `projects`, `testimonials`, `about_scenes`, `blogs`
     - `0006` drops and recreates them; a wrong name means a silently-surviving permissive policy
@@ -357,6 +373,7 @@ Also worth knowing before editing the file:
     - _Requirements: 9.6, P6_
     - **The mechanical half is done.** `src/lib/routes.test.ts` asserts every root static segment is present in `reserved_usernames`, so no username that would shadow one can be allocated; the build manifest confirms all 23 routes resolve.
     - What needs a database is the live half: register a tenant, then confirm the platform paths still win. Static-beats-dynamic is documented Next.js behaviour, so this is a confirmation rather than an open question.
+    - **Confirmed 2026-11-01 with a real tenant present.** `/`, `/register`, `/login`, `/admin`, `/admin/login`, `/about` and `/contact` all resolved to their platform pages while `/dimasyudhana` resolved as a tenant, so the static segments do win. What remains is only the hostile-username half, which is task 9.2 — and that cannot be done against a **production** database, since it would create real `auth.users` rows that nobody can take back.
   - [ ] 9.4 Manual: approval lifecycle
     - Register → `/admin` shows `PendingNotice`, portfolio 404s → approve → portfolio live → set `rejected` → portfolio 404s again, sign-in still works
     - _Requirements: 5.3, 5.7, 5.8_
