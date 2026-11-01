@@ -721,3 +721,41 @@ Also noted while verifying: `MarqueeTech` and `getTools()` now have **no
 consumers at all**. The root `/` dropped the marquee when it became the
 platform homepage, and the tenant page renders its own. Both are dead code
 pending the decision above.
+
+### G23 — The single-owner read layer is now dead code — 📋 OPEN 2026-11-01
+
+Task 6.4 deleted the root `/about`, `/contact` and `/blog` routes (ADR-015).
+Those were the last callers of the pre-multi-tenant read layer, so the
+following are now referenced by **nothing**:
+
+| Symbol | File |
+|--------|------|
+| `getAboutScenes` | `src/lib/queries.ts` |
+| `getPosts`, `getPostBySlug`, `getFeaturedPosts` | `src/lib/queries.ts` |
+| `getTools`, `getFeaturedTools` | `src/lib/queries.ts` |
+| `seedAboutScenes` | `src/lib/queries.ts` |
+| `techMarquee` / `MarqueeTech` | `src/components/Layouts/MarqueeTech/` |
+
+Still live, do **not** remove: `getSettings` (4 consumers, incl. the root
+layout), `defaultSlides` (2, the tenant home page), and `getToolBySlug`
+(referenced from a comment in `queries-by-user.ts`).
+
+These are unreferenced, not wrong — every one of them queries without a
+`user_id` filter, which is exactly why the tenant pages use
+`queries-by-user.ts` instead. Deleting them is safe but is a separate change
+from 6.4, and it interacts with the G22 decision and with ADR-002's seed-data
+review. Left in place deliberately; `techMarquee` is one of the 9 baseline
+lint warnings.
+
+What task 6.4 *did* have to fix, because these would have shipped as 404s:
+
+- `CommandPalette` offered **About** and **Contact** entries. Removed — the
+  palette has no username, so it cannot build the tenant equivalents
+  (Requirement 3.13, still open).
+- `PendingNotice` linked to `/contact`. Removed; the platform has no contact
+  route of its own.
+- `revalidatePosts()` busted `/blog` and `/blog/[slug]`. Now only
+  `/admin/blog`.
+- `default.ts`'s about-scene seed had `button_url: "/contact"`. Now `""`.
+- `middleware.test.ts` used `/about` as its public-route example. Now the
+  tenant tree.

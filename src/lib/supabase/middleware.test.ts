@@ -88,7 +88,9 @@ describe("updateSession", () => {
   });
 
   it("does not touch public routes either way", async () => {
-    for (const path of ["/", "/about", "/dimasyudhana", "/dimasyudhana/blog"]) {
+    // /about and /contact were removed with ADR-015; the surviving public
+    // paths are the platform root and the tenant tree.
+    for (const path of ["/", "/dimasyudhana", "/dimasyudhana/blog", "/dimasyudhana/tools"]) {
       const res = await updateSession(req(path));
       expect(res.headers.get("location")).toBeNull();
     }

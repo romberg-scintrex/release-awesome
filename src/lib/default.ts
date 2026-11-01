@@ -275,7 +275,9 @@ export const seedAboutScenes: AboutScene[] = [
     text_position: "left",
     bg_kinetic_text: "JAKARTA",
     button_label: "Get in touch",
-    button_url: "/contact",
+    // Was "/contact", removed with ADR-015. Empty so no dead button renders;
+    // this seed only applies when Supabase is unconfigured anyway.
+    button_url: "",
   },
 ];
 

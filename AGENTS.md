@@ -11,10 +11,11 @@ approved user gets a portfolio at `/:username` plus an admin panel. The root
 serves the platform itself — homepage, registration, sign-in — not any one
 person's portfolio. Many users.
 
-The running code is not there yet: branch `development` is still single-tenant,
-and the tenant surface lives unmerged on `feature/release-awesome/0010`. Read
-`.claude/steering/product.md` for the target and `current-state.md` for the gap
-**before** assuming what a route does.
+`feature/release-awesome/0010` was merged and migrations `0005`–`0006` are
+applied to the live project, so the tenant surface is real: `/dimasyudhana` and
+its sub-routes serve, and the root is the platform homepage. Read
+`.claude/steering/product.md` for the target and `current-state.md` for what is
+still missing **before** assuming what a route does.
 
 Authoritative context lives in [`.claude/steering/`](.claude/steering/index.md).
 Read it before writing code — it is maintained; comments and older docs are not.
@@ -35,7 +36,11 @@ Two things that bite immediately:
 - **The build gate fails on a clean checkout.** Run `npm install` and
   `rm -rf .next` first, and confirm all four of `typecheck`, `lint`, `test`,
   `build` are green *before* starting, so you can tell your breakage from the
-  pre-existing kind.
-- **`.kiro/` is not authoritative.** It describes the unmerged multi-tenant
-  branch and contradicts the running code in places — including the accent
-  colour. When the two trees disagree, `.claude/steering/` wins.
+  pre-existing kind. Expect 9 lint warnings — that is the baseline, not a
+  regression.
+- **`.kiro/` is not authoritative.** It contradicts the running code in places,
+  including the accent colour. When the two trees disagree,
+  `.claude/steering/` wins.
+- **Supabase here is the production project.** Reads are fine; do not create
+  `auth.users` rows, and do not delete anything. Anything that needs test
+  accounts belongs on a Supabase branch or a throwaway project.

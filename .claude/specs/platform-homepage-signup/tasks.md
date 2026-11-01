@@ -43,8 +43,8 @@ irreversible in effect — the owner's content must already be reachable at
       | `/nosuchuser` | 404, title falls back to the platform's — no tenant data leaked |
       | `/admin` | 307 → `/login?redirect=%2Fadmin` |
       | `/admin/login` | 308 → `/login` |
-      | `/about`, `/contact` | 200 — the owner's legacy pages, still awaiting 6.4 |
-    - **Task 6.4 is therefore unblocked.**
+      | `/about`, `/contact` | 200 at the time — the owner's legacy pages, deleted by 6.4 |
+    - **Task 6.4 was therefore unblocked, and is now done.**
   - [x] 0.4 Confirm existing object names before writing the migration
     - The index to drop in D2, and the exact anon policy names on `profiles`, `projects`, `testimonials`, `about_scenes`, `blogs`
     - `0006` drops and recreates them; a wrong name means a silently-surviving permissive policy
@@ -265,7 +265,7 @@ Also worth knowing before editing the file:
     - As with P2 and P3, the RLS half of this claim is database-level and waits on task 1.7. What is proven here is that the application layer refuses everything but `approved`, which is the half that survives a misconfigured policy.
     - React.cache memoises per argument, so each case uses a fresh username; reusing one silently returns the first result.
 
-- [ ] 6. Root surface — *6.1–6.3 and 6.5 done; **6.4 held on task 0.3***
+- [x] 6. Root surface — *all of 6.1–6.5 done*
   - [x] 6.1 Build `PlatformHome`
     - Value proposition, primary CTA to `/register`, secondary to `/login`, at least one concrete example of a produced portfolio
     - One `<h1>`; CSS custom properties, not hardcoded colours; light and dark verified
@@ -276,7 +276,7 @@ Also worth knowing before editing the file:
     - Renders `PlatformHome`; **drops** `getSettings`, `getTestimonials`, `getTools`, both hero preloads, and the `ProfilePage` JSON-LD
     - Keep `export const revalidate = 60`
     - _Requirements: 1.1, 1.4, 1.5, 1.6_
-    - **`/` no longer serves the owner's portfolio.** `/about` and `/contact` still do and are untouched, but the root navbar no longer links to them — they are orphaned-but-live until task 6.4 removes them. That intermediate state is intended, not an oversight.
+    - **`/` no longer serves the owner's portfolio.** `/about` and `/contact` kept serving it, orphaned-but-live, until task 6.4 removed them; that intermediate state was intended, not an oversight.
   - [x] 6.3 De-personalise the root layout
     - Title template, `description`, `openGraph`, `twitter` describe the platform
     - Remove the `keywords` array and the `Person` JSON-LD; keep `WebSite`
@@ -285,11 +285,15 @@ Also worth knowing before editing the file:
     - ⚠️ **Needs a product decision: the platform has no name.** `PLATFORM` in `src/lib/utils.ts` carries the placeholder `"Portfolio Platform"` for the title template, description, OpenGraph, Twitter and the `WebSite` JSON-LD. Every string in that constant is meant to be replaced; naming the product is not an implementation detail.
     - `SITE` stays as the primary owner's identity, still used by seed data and the owner's own pages. Removing `personLd` left it unused *in the layout*, which surfaced as a lint warning — the import is gone.
     - The `WebSite` block lives in the layout only. An earlier draft also emitted one from `page.tsx`, which would have been duplicate structured data under the same `@id`.
-  - [ ] 6.4 Delete the owner's root routes
+  - [x] 6.4 Delete the owner's root routes
     - `src/app/about/`, `src/app/contact/`, `src/app/blog/`, `src/app/blog/[slug]/`
     - **Only after task 0.3 confirmed `/dimasyudhana/*` serves that content**
     - Do **not** delete `opengraph-image.tsx`, `not-found.tsx`, or `api/contact/route.ts`
     - _Requirements: 2.1, 2.6, 2.8_
+    - Deleted with `git rm -r`; the build's route table now shows no root `/about`, `/contact` or `/blog`, and `favicon.ico`, `layout.tsx`, `not-found.tsx`, `opengraph-image.tsx` and `page.tsx` survive as Requirement 2.8 demands.
+    - **Deleting the routes was the small half.** They were the last callers of the single-owner read layer, and four live references would have shipped as 404s: `CommandPalette`'s About and Contact entries, `PendingNotice`'s `/contact` link, `revalidatePosts()`'s `/blog` paths, and the `button_url: "/contact"` in `default.ts`'s seed. All removed; `middleware.test.ts` no longer uses `/about` as its public-route example, and the palette tests were retargeted from About/Contact to Sign in/Create your portfolio.
+    - The palette **lost** those two entries rather than gaining tenant-aware ones: it has no username to build `/:username/about` with. That is Requirement 3.13 of `specs/embedded-tools-platform`, still open.
+    - `getAboutScenes`, `getPosts`, `getPostBySlug`, `getFeaturedPosts`, `getTools`, `getFeaturedTools` and `seedAboutScenes` are now unreferenced. Left in place — see [G23](../../steering/current-state.md). Gate after: typecheck, lint (9 baseline warnings), 417 tests, build all green.
     - **Deliberately not done.** Its own precondition is unmet: task 0.3 has not confirmed that `/dimasyudhana/*` serves this content, and [G17](../../steering/current-state.md#g1--apinotify-does-not-exist) means the migrations have never been applied, so the tenant surface is currently dark. Deleting these routes now would simply remove the owner's about and contact pages from the site.
     - Unblock by applying `0005` then `0006` and confirming `/dimasyudhana/about` and `/dimasyudhana/contact` render. Then this is a one-commit deletion.
   - [x] 6.5 Update navigation

@@ -155,9 +155,9 @@ describe("CommandPalette", () => {
 
       // Press ArrowDown
       fireEvent.keyDown(window, { key: "ArrowDown" });
-      // Now second item (About) should be active
+      // Now second item (Sign in) should be active
       const secondItem = screen.getAllByRole("button").find(
-        (btn) => btn.textContent?.includes("About"),
+        (btn) => btn.textContent?.includes("Sign in"),
       );
       expect(secondItem?.className).toContain("bg-black");
     });
@@ -170,11 +170,11 @@ describe("CommandPalette", () => {
       fireEvent.keyDown(window, { key: "ArrowDown" });
       // Now move back up
       fireEvent.keyDown(window, { key: "ArrowUp" });
-      // Second item should be active (About)
-      const aboutItem = screen.getAllByRole("button").find(
-        (btn) => btn.textContent?.includes("About"),
+      // Second item should be active (Sign in)
+      const signInItem = screen.getAllByRole("button").find(
+        (btn) => btn.textContent?.includes("Sign in"),
       );
-      expect(aboutItem?.className).toContain("bg-black");
+      expect(signInItem?.className).toContain("bg-black");
     });
 
     it("ArrowUp does not go below zero", () => {
@@ -196,12 +196,12 @@ describe("CommandPalette", () => {
       expect(mockPush).toHaveBeenCalledWith("/");
     });
 
-    it("Enter on second item navigates to About", () => {
+    it("Enter on second item navigates to Sign in", () => {
       render(<CommandPalette />);
       openPalette();
       fireEvent.keyDown(window, { key: "ArrowDown" });
       fireEvent.keyDown(window, { key: "Enter" });
-      expect(mockPush).toHaveBeenCalledWith("/about");
+      expect(mockPush).toHaveBeenCalledWith("/login");
     });
   });
 
@@ -216,14 +216,14 @@ describe("CommandPalette", () => {
       expect(mockPush).toHaveBeenCalledWith("/");
     });
 
-    it("clicking About navigates to /about", () => {
+    it("clicking Sign in navigates to /login", () => {
       render(<CommandPalette />);
       openPalette();
-      const aboutBtn = screen.getAllByRole("button").find(
-        (btn) => btn.textContent?.includes("About"),
+      const signInBtn = screen.getAllByRole("button").find(
+        (btn) => btn.textContent?.includes("Sign in"),
       )!;
-      fireEvent.click(aboutBtn);
-      expect(mockPush).toHaveBeenCalledWith("/about");
+      fireEvent.click(signInBtn);
+      expect(mockPush).toHaveBeenCalledWith("/login");
     });
 
     it("clicking theme toggle calls setTheme", () => {
@@ -236,14 +236,14 @@ describe("CommandPalette", () => {
       expect(mockSetTheme).toHaveBeenCalledWith("light");
     });
 
-    it("clicking Contact navigates to /contact", () => {
+    it("clicking Create your portfolio navigates to /register", () => {
       render(<CommandPalette />);
       openPalette();
-      const contactBtn = screen.getAllByRole("button").find(
-        (btn) => btn.textContent?.includes("Contact"),
+      const registerBtn = screen.getAllByRole("button").find(
+        (btn) => btn.textContent?.includes("Create your portfolio"),
       )!;
-      fireEvent.click(contactBtn);
-      expect(mockPush).toHaveBeenCalledWith("/contact");
+      fireEvent.click(registerBtn);
+      expect(mockPush).toHaveBeenCalledWith("/register");
     });
   });
 
@@ -251,12 +251,12 @@ describe("CommandPalette", () => {
     it("onMouseEnter updates active state", () => {
       render(<CommandPalette />);
       openPalette();
-      const aboutBtn = screen.getAllByRole("button").find(
-        (btn) => btn.textContent?.includes("About"),
+      const signInBtn = screen.getAllByRole("button").find(
+        (btn) => btn.textContent?.includes("Sign in"),
       )!;
-      fireEvent.mouseEnter(aboutBtn);
-      // About should now have active styling
-      expect(aboutBtn.className).toContain("bg-black");
+      fireEvent.mouseEnter(signInBtn);
+      // Sign in should now have active styling
+      expect(signInBtn.className).toContain("bg-black");
     });
   });
 

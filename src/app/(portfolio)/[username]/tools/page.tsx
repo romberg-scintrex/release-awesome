@@ -44,12 +44,18 @@ export default async function UserToolsPage({ params }: PageProps) {
       <section className="relative overflow-hidden pt-28 pb-16 sm:pt-36 sm:pb-20">
         <GradientMesh />
         <div className="container relative z-10">
+          {/* The description deliberately covers both kinds of row. An earlier
+              draft promised "small things that run entirely in your browser",
+              written on the assumption that `tools` held embedded tools - but
+              every row in it today is a tech-stack link. That privacy claim
+              belongs on the embedded tools themselves, where ToolShell already
+              makes it, not on a page that also lists outbound links. See G22. */}
           <SectionHeading
             as="h1"
             index="01"
             eyebrow={profile.name}
             title="Tools"
-            description={`Small things that run entirely in your browser. Nothing you enter leaves it.`}
+            description={`Things ${profile.name} builds with, and small utilities that run in your browser.`}
           />
         </div>
       </section>

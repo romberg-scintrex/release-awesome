@@ -7,7 +7,6 @@ import { useTheme } from "next-themes";
 import {
   Search,
   Home,
-  User,
   Mail,
   Download,
   Sun,
@@ -61,8 +60,11 @@ export function CommandPalette() {
   const commands: Command[] = useMemo(
     () => [
       { id: "home", label: "Home", group: "Navigate", icon: Home, perform: () => go("/"), keywords: "landing main" },
-      { id: "about", label: "About", group: "Navigate", icon: User, perform: () => go("/about"), keywords: "bio story me" },
-      { id: "contact", label: "Contact", group: "Navigate", icon: Mail, perform: () => go("/contact"), keywords: "email reach" },
+      // No About or Contact: those routes were the primary owner's and were
+      // removed with ADR-015. A tenant's equivalents live at /:username/about
+      // and /:username/contact, which this palette cannot build - it has no
+      // username. Making it tenant-aware is Requirement 3.13 of
+      // specs/embedded-tools-platform, still open.
       { id: "login", label: "Sign in", group: "Navigate", icon: LogIn, perform: () => go("/login"), keywords: "log in admin dashboard" },
       { id: "register", label: "Create your portfolio", group: "Navigate", icon: UserPlus, perform: () => go("/register"), keywords: "sign up join register new" },
 
