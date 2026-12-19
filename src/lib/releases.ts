@@ -27,6 +27,10 @@ export const RELEASES: Release[] = [
       "Platform pages now fit one screen with the footer always visible, on desktop and mobile.",
       "Separated the footers: one platform footer for platform pages, and each portfolio's footer now shows only that owner's own details.",
       "Portfolio footer links are validated, so a stored javascript: or malformed link is no longer rendered.",
+      "Registration now requires consent to the Terms and Privacy notice, recorded with its date and version and enforced by the database.",
+      "New portfolios go live as soon as they are created; the manual review step was removed, and a suspended state replaces it as an administrator takedown.",
+      "Each portfolio's hero, command palette and writing section now show only that owner's own details and posts, with no fallback to another owner's name, photos, CV or links.",
+      "Fixed the hero \"View work\" button pointing to a page that does not exist.",
     ],
   },
 ];

@@ -4,17 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, Download } from "lucide-react";
-import type { CSSProperties } from "react";
-import {
-  GithubIcon,
-  LinkedinIcon,
-  FacebookIcon,
-  InstagramIcon,
-} from "@/components/Elements/Icons";
+import { SOCIAL_ICONS } from "@/components/Elements/Icons";
 import { Button } from "@/components/Elements/Button";
 import { scrollWindowTo } from "@/components/Elements/ScrollSmooth";
-import { useSettings } from "@/components/Elements/Providers/SettingsProvider";
-import { cn, ROLES } from "@/lib/utils";
+import { RoleTicker } from "@/components/Fragments/RoleTicker";
+import { heroCv, heroMobileImage, heroRoles, heroSocials } from "@/lib/hero";
+import { cn } from "@/lib/utils";
 import type { Profile } from "@/lib/types";
 
 const LIGHT_STAGE =
@@ -28,23 +23,17 @@ const ease = [0.16, 1, 0.3, 1] as const;
 export function MobileHero({
   className,
   profile,
-}: Readonly<{ className?: string; profile?: Profile }>) {
+}: Readonly<{ className?: string; profile: Profile }>) {
   const reduce = useReducedMotion();
-  const globalSettings = useSettings();
 
-  // Memakai data profile tenant jika dikirim, fallback ke global settings jika undefined
-  const name = profile?.name ?? globalSettings.name;
-  const role = profile?.role ?? globalSettings.role;
-  const heroMobileURL =
-    profile?.heroMobileURL ?? globalSettings.heroMobileURL ?? "/images/p3.webp";
-  const cvURL = profile?.cvURL ?? globalSettings.cvURL ?? "/cv.pdf";
-
-  const social = {
-    github: profile?.social?.github ?? globalSettings.social.github,
-    linkedin: profile?.social?.linkedin ?? globalSettings.social.linkedin,
-    facebook: profile?.social?.facebook ?? globalSettings.social.facebook,
-    instagram: profile?.social?.instagram ?? globalSettings.social.instagram,
-  };
+  // Everything here is the tenant's own. A missing value renders nothing - it never
+  // falls back to the platform owner's name, image, CV or links.
+  const name = profile.name || profile.username;
+  const role = profile.role;
+  const roles = heroRoles(profile);
+  const heroMobileURL = heroMobileImage(profile);
+  const cvURL = heroCv(profile);
+  const SOCIALS = heroSocials(profile).map((s) => ({ ...s, Icon: SOCIAL_ICONS[s.key] }));
 
   // Split name: first word is firstName, the rest carries the emerald underline
   const nameWords = name.trim().split(/\s+/);
@@ -52,12 +41,6 @@ export function MobileHero({
   const lastName = nameWords.length > 1 ? nameWords.slice(1).join(" ") : null;
   const initial = name.charAt(0).toUpperCase();
 
-  const SOCIALS = [
-    { href: social.github, label: "GitHub", Icon: GithubIcon },
-    { href: social.linkedin, label: "LinkedIn", Icon: LinkedinIcon },
-    { href: social.facebook, label: "Facebook", Icon: FacebookIcon },
-    { href: social.instagram, label: "Instagram", Icon: InstagramIcon },
-  ];
 
   return (
     <section
@@ -126,7 +109,7 @@ export function MobileHero({
         className="pointer-events-none absolute inset-x-0 z-10"
         style={{ top: "0", bottom: "0" }}
       >
-        <Image
+        {heroMobileURL && <Image
           src={heroMobileURL}
           alt={`${name} - ${role}`}
           fill
@@ -134,7 +117,7 @@ export function MobileHero({
           sizes="(max-width: 768px) 100vw, 768px"
           className="object-cover [filter:contrast(1.05)_saturate(1.04)] drop-shadow-[0_30px_44px_rgba(4,26,19,0.42)]"
           style={{ objectPosition: "40% 6%" }}
-        />
+        />}
       </motion.div>
 
       {/* ── SCROLL INDICATOR ───────────────────────────────────────────── */}
@@ -267,39 +250,39 @@ export function MobileHero({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-              <RoleTypewriter />
+              <RoleTicker roles={roles} />
             </div>
             <div className="flex items-center gap-3 text-ink-400 dark:text-emerald-200/60">
-              {SOCIALS.map(({ href, label, Icon }) =>
-                href ? (
-                  <a
-                    key={label}
-                    href={href}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={label}
-                    className="transition-colors hover:text-ink-900 dark:hover:text-emerald-100"
-                  >
-                    <Icon size={16} />
-                  </a>
-                ) : null
-              )}
+              {SOCIALS.map(({ href, label, Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  aria-label={label}
+                  className="transition-colors hover:text-ink-900 dark:hover:text-emerald-100"
+                >
+                  <Icon size={16} />
+                </a>
+              ))}
             </div>
           </div>
 
           <div className="mt-3 flex items-center gap-2">
-            <Link href="/projects" className="flex-1">
+            <Link href={`/${profile.username}/tools`} className="flex-1">
               <Button variant="primary" size="sm" className="w-full border border-black/10 dark:border-white/10">
                 View work
                 <ArrowUpRight size={15} />
               </Button>
             </Link>
-            <a href={cvURL} download data-track="cv" className="flex-1">
-              <Button variant="ghost" size="sm" className="w-full border border-black/10 dark:border-white/10 dark:text-emerald-100 dark:hover:bg-white/10">
-                <Download size={14} />
-                Resume
-              </Button>
-            </a>
+            {cvURL && (
+              <a href={cvURL} download data-track="cv" className="flex-1">
+                <Button variant="ghost" size="sm" className="w-full border border-black/10 dark:border-white/10 dark:text-emerald-100 dark:hover:bg-white/10">
+                  <Download size={14} />
+                  Resume
+                </Button>
+              </a>
+            )}
           </div>
         </motion.div>
       </div>
@@ -310,36 +293,3 @@ export function MobileHero({
   );
 }
 
-
-function RoleTypewriter() {
-  return (
-    <span
-      className="relative inline-flex h-6 overflow-hidden align-baseline"
-      aria-label={ROLES.join(", ")}
-    >
-      <span
-        aria-hidden
-        className="role-roll flex flex-col"
-        style={
-          {
-            "--role-rh": "24px",
-            "--role-dur": `${ROLES.length * 2.5}s`,
-          } as CSSProperties
-        }
-      >
-        {ROLES.map((role, idx) => (
-          <span
-            key={`${role}-${idx}`}
-            className="block h-6 whitespace-nowrap text-sm font-semibold leading-6 text-gradient sm:text-base"
-          >
-            {role}
-          </span>
-        ))}
-        {/* Item duplikat di akhir untuk animasi seamless wrap */}
-        <span className="block h-6 whitespace-nowrap text-sm font-semibold leading-6 text-gradient sm:text-base">
-          {ROLES[0]}
-        </span>
-      </span>
-    </span>
-  );
-}

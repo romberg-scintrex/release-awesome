@@ -26,15 +26,6 @@ export function jsonLdHtml(data: unknown): string {
   return JSON.stringify(data).replaceAll("<", String.raw`\u003c`);
 }
 
-export const TEXT_LINE1 = "GREGORIUS DIMAS A YUDHANA";
-export const TEXT_LINE2 = "SOFTWARE ENGINEER  GOLANG  NEXTJS  POSTGRESQL  MICROSERVICES  DOCKER  KUBERNETES  AWS  GOOGLE CLOUD PLATFORM  AI ENTHUSIAST";
-
-export const ROLES = [
-  "Software Engineer", 
-  "Golang Developer", 
-  "Next JS Developer",
-];
-
 /**
  * Platform identity, for the root surface.
  *

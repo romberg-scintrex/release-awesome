@@ -70,7 +70,9 @@ export function SiteFrame({
       <RouteProgress />
       <CustomCursor />
       <Navbar profile={profile} />
-      <CommandPalette />
+      {/* A tenant's palette is rendered by the tenant layout, which holds the
+          profile; here it would have none, and must not borrow the owner's. */}
+      {routeKind(path) !== "tenant" && <CommandPalette />}
       <PageTransition>
         <main className="relative">{children}</main>
       </PageTransition>

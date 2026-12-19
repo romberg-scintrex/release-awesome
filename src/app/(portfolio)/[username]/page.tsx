@@ -5,11 +5,13 @@ import { MarqueeTech } from "@/components/Layouts/MarqueeTech";
 import { WritingSliderSection } from "@/components/Layouts/WritingSliderSection";
 import { Testimonials } from "@/components/Layouts/Testimonials";
 import { SITE, jsonLdHtml } from "@/lib/utils";
-import { defaultSlides } from "@/lib/default";
+import { blogsToSlides, hasWebGlHero } from "@/lib/hero";
+import { safeHttpUrl } from "@/lib/safe-url";
 import { 
   getProfileByUsername, 
   getToolsByUsername, 
-  getTestimonialsByUsername 
+  getTestimonialsByUsername,
+  getBlogsByUsername,
 } from "@/lib/queries-by-user";
 
 export const revalidate = 60;
@@ -47,13 +49,16 @@ export default async function TenantHomePage({
   const { username } = await params;
 
   // Fetch data spesifik tenant secara paralel
-  const [profile, tools, testimonials] = await Promise.all([
+  const [profile, tools, testimonials, blogs] = await Promise.all([
     getProfileByUsername(username),
     getToolsByUsername(username),
     getTestimonialsByUsername(username),
+    getBlogsByUsername(username),
   ]);
 
   if (!profile) notFound();
+
+  const slides = blogsToSlides(username, blogs ?? []);
 
   const profilePageLd = {
     "@context": "https://schema.org",
@@ -65,23 +70,28 @@ export default async function TenantHomePage({
 
   return (
     <>
-      {/* Preload dynamic hero assets milik tenant */}
-      <link
-        rel="preload"
-        as="image"
-        href={profile.heroBackURL ?? "/images/p3.webp"}
-        media="(min-width: 768px)"
-        crossOrigin="anonymous"
-        fetchPriority="high"
-      />
-      <link
-        rel="preload"
-        as="image"
-        href={profile.heroFrontURL ?? "/images/p2.avif"}
-        media="(min-width: 768px)"
-        crossOrigin="anonymous"
-        fetchPriority="high"
-      />
+      {/* Preload the tenant's own hero layers - only when both exist, and never a
+          default: the old /images/p2,p3 fallbacks were the platform owner's photos. */}
+      {hasWebGlHero(profile) && (
+        <>
+          <link
+            rel="preload"
+            as="image"
+            href={safeHttpUrl(profile.heroBackURL) ?? undefined}
+            media="(min-width: 768px)"
+            crossOrigin="anonymous"
+            fetchPriority="high"
+          />
+          <link
+            rel="preload"
+            as="image"
+            href={safeHttpUrl(profile.heroFrontURL) ?? undefined}
+            media="(min-width: 768px)"
+            crossOrigin="anonymous"
+            fetchPriority="high"
+          />
+        </>
+      )}
 
       <script
         type="application/ld+json"
@@ -93,15 +103,18 @@ export default async function TenantHomePage({
       
       <MarqueeTech tools={tools ?? []} />
 
-      <WritingSliderSection 
-        slides={defaultSlides}
-        heading={{
-          index: "01",
-          eyebrow: "Writing",
-          title: "Thoughts worth shipping",
-          description: "Notes from the trenches of building software — lessons learned, ideas explored, and the occasional rabbit hole.",
-        }}
-      />
+      {/* The tenant's own published posts; the section is omitted without any. */}
+      {slides.length > 0 && (
+        <WritingSliderSection
+          slides={slides}
+          heading={{
+            index: "01",
+            eyebrow: "Writing",
+            title: "Latest writing",
+            description: `Recent posts from ${profile.name || profile.username}.`,
+          }}
+        />
+      )}
 
       <Testimonials 
         testimonials={testimonials ?? []}

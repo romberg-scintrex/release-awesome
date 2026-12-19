@@ -54,3 +54,11 @@ export function InstagramIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Icon per social key, for components that render `heroSocials()` output. */
+export const SOCIAL_ICONS = {
+  github: GithubIcon,
+  linkedin: LinkedinIcon,
+  facebook: FacebookIcon,
+  instagram: InstagramIcon,
+} as const;

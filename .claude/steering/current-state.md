@@ -44,6 +44,33 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0015` (tenant-scoped-chrome) - in the working tree, **no migration, no production
+step**. It removes the platform owner's identity from everything a tenant portfolio
+renders (G24, G25, G26):
+
+- Hero (`HeroSection`, `MaskReveal`, `HeroMobile`, `HeroOverlay`) takes a **required**
+  `Profile`. Name, roles (split from `profile.role`), marquee lines, socials and CV are
+  the tenant's, validated by `lib/safe-url.ts`; an unset value renders nothing. The
+  owner's `/images/p2,p3` fallbacks, `/cv.pdf` default and the `ROLES`/`TEXT_LINE1/2`
+  constants are deleted. With no hero images the desktop hero is a plain stage under
+  the name instead of the WebGL scene (`hasWebGlHero`).
+- `CommandPalette` is props-driven (`username`, `contact`) and reads no global state.
+  The tenant layout renders it with that tenant's `paletteContact(profile)`;
+  `SiteFrame` renders the platform one only on platform and legacy pages.
+- The tenant home's writing section is the tenant's own published posts
+  (`blogsToSlides`) and is omitted when there are none; `defaultSlides` is no longer
+  imported. Hero image preloads exist only when the tenant has both layers.
+- `SettingsProvider`/`useSettings` are deleted. The root layout still calls
+  `getSettings()` solely to feed the legacy `/about` and `/blog` footer.
+- "View work" linked to `/projects` (a root path that is not a route, so it 404'd as a
+  tenant); it now goes to `/:username/tools`.
+- Guard: `src/__tests__/tenant-isolation.test.ts` fails if any tenant-surface file
+  references the owner's settings, constants, seed data, photographs, CV or handle.
+- **Still the owner's, on purpose, for later:** tenant `generateMetadata` falls back to
+  `SITE.description` and sets `siteName: SITE.name`, and there is no per-tenant
+  `opengraph-image` - that is `0020`. The tenant Navbar still derives links from the
+  path. The CMS is still at `/admin` (`0016`).
+
 New gaps and status changes:
 
 - **G56 — ✅ FIXED 2026-12-20.** Legacy `site_settings`/`posts` were writable by
