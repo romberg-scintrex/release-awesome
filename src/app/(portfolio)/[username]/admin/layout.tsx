@@ -1,54 +1,68 @@
 import { Metadata } from "next";
-import Link from "next/link"
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ExternalLink, LogOut } from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { NavbarAdmin } from "@/components/Layouts/AdminNavbar";
-import { createClient } from "@/lib/supabase/server";
-import { getOwnProfile } from "@/lib/admin/queries";
+import { requireOwnProfile } from "@/lib/admin/session";
+import { decideAdminAccess } from "@/lib/admin/guard";
+import { adminPath } from "@/lib/admin/paths";
 import { SuspendedNotice } from "@/components/Fragments/SuspendedNotice";
-import { signOut } from "./action";
+import { signOut } from "@/app/admin/action";
 
 export const metadata: Metadata = {
   title: "Admin",
   robots: { index: false, follow: false },
 };
 
-export default async function AdminLayout( {children}: {children: React.ReactNode} ) {
+/**
+ * The CMS shell for `/:username/admin/*` (ADR-021).
+ *
+ * Three layers keep one tenant out of another's panel: the proxy needs *a*
+ * session; this layout needs the session to be the owner of the username in the
+ * URL, and redirects everyone else to their own panel; and every query below
+ * scopes by the session user, never by the URL. The URL is an address, not
+ * authority.
+ */
+export default async function AdminLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ username: string }>;
+}) {
   if (!isSupabaseConfigured) {
-    return <SetupNotice/>
+    return <SetupNotice />;
   }
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  
-  // Not signed in → render the bare page (login). Middleware already redirects
-  // every other admin route to the login page.
-  if (!user) {
-    return <div className="min-h-screen bg-[rgb(var(--bg))]">{children}</div>;
-  }
+  const { username } = await params;
+  const access = decideAdminAccess(username, await requireOwnProfile());
 
-  const own = await getOwnProfile();
+  if (access.kind === "signin") redirect("/login");
+  if (access.kind === "redirect") redirect(access.to);
+
+  const { own } = access;
 
   return (
     <div className="min-h-screen bg-[rgb(var(--bg))]">
       <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 lg:flex-row lg:px-8">
         <aside className="lg:w-60 lg:shrink-0">
           <div className="lg:sticky lg:top-8">
-            <Link href="/admin" className="flex items-center gap-2.5 px-2.5">
+            <Link href={adminPath(own.username)} className="flex items-center gap-2.5 px-2.5">
               <span className="font-display text-lg font-semibold text-ink-950 dark:text-white">
                 Admin Logo
               </span>
             </Link>
 
-            <NavbarAdmin />
+            <NavbarAdmin username={own.username} />
 
             <div className="mt-6 space-y-1 border-t border-black/10 pt-4 dark:border-white/10">
               <p className="truncate px-2.5 text-xs text-ink-400 dark:text-ink-400">
-                {user.email}
+                {own.email}
               </p>
               
               <Link
-                href="/"
+                href={`/${own.username}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-ink-500 transition-colors hover:bg-black/[0.04] hover:text-ink-950 dark:text-ink-300 dark:hover:bg-white/5 dark:hover:text-white"
@@ -71,7 +85,7 @@ export default async function AdminLayout( {children}: {children: React.ReactNod
         </aside>
 
         <main className="min-w-0 flex-1">
-          {own?.status === "suspended" && <SuspendedNotice username={own.username} />}
+          {own.status === "suspended" && <SuspendedNotice username={own.username} />}
           {children}
         </main>
       </div>

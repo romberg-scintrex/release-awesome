@@ -115,9 +115,9 @@ next-0000/
 | I am adding… | Put it in | Also do |
 |--------------|-----------|---------|
 | A public page | `src/app/<route>/page.tsx` | `export const revalidate = 60`; fetch in the page, pass props down |
-| An admin page | `src/app/admin/<route>/page.tsx` | `export const dynamic = "force-dynamic"`; add the link to `AdminNavbar` |
+| An admin page | `src/app/(portfolio)/[username]/admin/<route>/page.tsx` | `export const dynamic = "force-dynamic"`; add the link to `AdminNavbar` |
 | An API endpoint | `src/app/api/<name>/route.ts` | Return `{ ok, error? }` with a real status code |
-| A mutation | `src/app/admin/<route>/action.ts` or `src/lib/admin/queries.ts` | `"use server"`, `requireAdmin()` first, `revalidatePath()` after |
+| A mutation | `src/app/admin/action.ts` or `src/lib/admin/queries.ts` | `"use server"`, `requireAdmin()` first, `revalidatePath()` after |
 | A public read | `src/lib/queries.ts` | `*Row` + `map*Row()` + `cache()` + `try`/`catch` fallback |
 | A domain type | `src/lib/types.ts` | No optional fields; the mapper supplies defaults |
 | An admin input type | `src/lib/admin/types.ts` | Mirror the domain type, drop `id` |

@@ -9,12 +9,13 @@ import { routeKind } from "@/lib/routes";
 
 export default function NotFound() {
   const pathname = usePathname();
-  const isAdmin = pathname?.startsWith("/admin");
+  const isAdmin = routeKind(pathname ?? "/") === "cms";
   // A tenant path that 404s never reaches the tenant layout, so nothing there
   // renders a footer; SiteFrame leaves tenant paths to that layout. Platform
   // pages get theirs from PlatformShell, the legacy pages from the old Footer.
   const needsFooter = routeKind(pathname ?? "/") === "tenant";
 
+  // /admin is the entry that sends a signed-in user to their own panel.
   const backHref = isAdmin ? "/admin" : "/";
   const backLabel = isAdmin ? "Back to Dashboard" : "Back to Home";
 
