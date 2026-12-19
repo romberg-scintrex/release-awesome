@@ -78,6 +78,15 @@ export default function LoginPage() {
             />
           </Field>
 
+          <p className="text-right text-sm">
+            <Link
+              href="/login/recover"
+              className="text-ink-400 underline-offset-4 hover:text-[rgb(var(--fg))] hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </p>
+
           {error && (
             <p
               role="alert"

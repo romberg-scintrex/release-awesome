@@ -32,6 +32,7 @@ export const RELEASES: Release[] = [
       "Each portfolio's hero, command palette and writing section now show only that owner's own details and posts, with no fallback to another owner's name, photos, CV or links.",
       "Fixed the hero \"View work\" button pointing to a page that does not exist.",
       "Each portfolio's admin panel now lives at its owner's own address (/username/admin). Other accounts cannot open it, and old /admin links forward to your own panel.",
+      "Forgot your password? Request a one-time code by email to set a new one. Changing your password or email from the Account page also needs a code sent to your inbox, and other devices are signed out after a password change.",
     ],
   },
 ];
