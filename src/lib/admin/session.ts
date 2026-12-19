@@ -6,6 +6,8 @@ export interface OwnProfile {
   username: string;
   status: ProfileStatus;
   email: string | null;
+  /** The terms version this account accepted, or null (never recorded). */
+  consentVersion: string | null;
 }
 
 /**
@@ -22,7 +24,7 @@ export async function requireOwnProfile(): Promise<OwnProfile | null> {
 
   const { data } = await supabase
     .from("profiles")
-    .select("id, username, status")
+    .select("id, username, status, consent_version")
     .eq("id", user.id)
     .maybeSingle();
   if (!data || typeof data.username !== "string" || !data.username) return null;
@@ -32,5 +34,6 @@ export async function requireOwnProfile(): Promise<OwnProfile | null> {
     username: data.username,
     status: data.status === "approved" ? "approved" : "suspended",
     email: user.email ?? null,
+    consentVersion: typeof data.consent_version === "string" ? data.consent_version : null,
   };
 }

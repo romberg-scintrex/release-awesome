@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { decideAdminAccess } from "./guard";
 import type { OwnProfile } from "./session";
 
-const own = (username: string): OwnProfile => ({ id: "u", username, status: "approved", email: "x@y.z" });
+const own = (username: string): OwnProfile => ({ id: "u", username, status: "approved", email: "x@y.z", consentVersion: null });
 
 describe("decideAdminAccess", () => {
   it("lets a user into their own panel", () => {
