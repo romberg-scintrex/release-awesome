@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireOwnProfile } from "@/lib/admin/session";
+import { DeleteAccountDialog } from "@/components/Fragments/DeleteAccountDialog";
 import { ChangeEmail, ChangePassword } from "@/components/Fragments/AccountSecurity";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,10 @@ export default async function AdminAccount() {
       <div className="mt-6 grid max-w-xl gap-6">
         <ChangePassword email={own.email} />
         <ChangeEmail email={own.email} />
+        <DeleteAccountDialog
+          username={own.username}
+          available={Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)}
+        />
       </div>
     </div>
   );
