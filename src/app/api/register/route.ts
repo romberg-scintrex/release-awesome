@@ -10,6 +10,7 @@ import {
   USERNAME_ERROR_MESSAGE,
 } from "@/lib/username";
 import { CONSENT_VERSION } from "@/lib/legal";
+import { isEmail, validatePassword } from "@/lib/auth/credentials";
 
 /**
  * Registration backend.
@@ -39,8 +40,6 @@ const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_PER_WINDOW = 3;
 const limiter = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_PER_WINDOW });
 
-const PASSWORD_MIN = 8;
-const PASSWORD_MAX = 72; // bcrypt truncates beyond this
 
 const CONSENT_MESSAGE = "Please accept the Terms and Privacy notice to create an account.";
 
@@ -52,9 +51,6 @@ function toStr(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function isEmail(v: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-}
 
 /**
  * Last-resort mapping for a trigger exception that does reach us. The prefixes
@@ -113,12 +109,11 @@ export async function POST(req: Request) {
 
   // 3) Server-side validation
   if (!isValidUsernameFormat(username)) return bad(USERNAME_ERROR_MESSAGE.format);
-  if (!email || !isEmail(email) || email.length > 200) {
+  if (!email || !isEmail(email)) {
     return bad("Please enter a valid email address.");
   }
-  if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
-    return bad(`Password must be between ${PASSWORD_MIN} and ${PASSWORD_MAX} characters.`);
-  }
+  const passwordError = validatePassword(password);
+  if (passwordError) return bad(passwordError);
 
   // 4) Turnstile CAPTCHA
   if (!(await verifyTurnstile(token, ip))) {

@@ -482,3 +482,33 @@ Deriving it from GitHub Releases is possible later and would replace the file.
   404 (`dynamicParams = false`).
 - The first entry (`v1.0`, 2026-12-20, security hardening) was drafted by the
   implementer; the operator owns the real version numbers and dates.
+
+## ADR-027 — Password reset and credential changes use emailed one-time codes
+
+**Context.** With *Confirm email* off (ADR-020) one mistyped address at signup is
+unrecoverable, and the contact form delivers to `auth.users.email`, so a wrong or
+hijacked address silently redirects visitors' messages. The product also needs
+password changes that a stolen session cookie cannot perform alone.
+
+**Decision.** Use Supabase Auth's own OTP flows; build no token or code storage here.
+
+| Flow | Calls | Proof required |
+|------|-------|----------------|
+| Forgot password | `POST /api/auth/recover` (Turnstile, rate limit, generic answer) -> `verifyOtp(type: "recovery")` -> `updateUser({password})` | the code emailed to the account address |
+| Change password (signed in) | `reauthenticate()` -> `updateUser({password, nonce})` | the code emailed to the current address |
+| Change email (signed in) | `updateUser({email})` -> `verifyOtp(type: "email_change")` | the code(s) emailed to the new and, with Secure email change, the old address |
+
+The templates carry `{{ .Token }}` and no link (`supabase/email-templates/`). After a
+reset or password change every other session is signed out. Notification mail after
+a change is Supabase's own security notification, not ours.
+
+**Consequences.**
+- The guarantees live in **project settings**, not code: Secure password change ON,
+  Secure email change ON. With either off the nonce / old-address code is optional and
+  the OTP step is bypassable by a stolen session. They cannot be checked from the repo
+  and are a production step (C4).
+- No new root segment: recovery is `/login/recover`, the account page is
+  `/:username/admin/account`, so no `reserved_usernames` migration.
+- The forgot-password answer never depends on whether the account exists.
+- Not testable end to end on production (AGENTS.md: no new `auth.users` rows); the
+  flow needs a Supabase branch. Unit tests mock the Auth client.

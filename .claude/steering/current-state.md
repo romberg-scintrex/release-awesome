@@ -44,6 +44,17 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0017` (account-recovery) - in the working tree, **no migration**; needs
+Supabase **project settings** (ADR-027, `supabase/email-templates/README.md`):
+
+- `/login/recover` (email -> OTP -> new password), `POST /api/auth/recover`, and
+  `/:username/admin/account` (change password with a reauthentication code, change
+  email with code(s)). Templates are code-only, in `supabase/email-templates/`.
+- The OTP guarantees hold only with *Secure password change* and *Secure email change*
+  ON in the dashboard. Not verifiable from the repo; **untested against real Auth**
+  (needs a Supabase branch, not production).
+- Spec: `.claude/specs/account-recovery/`.
+
 Branch `0016` (admin-under-username) - in the working tree, **no migration, no production
 step**. The CMS moves from `/admin/*` to `/:username/admin/*` (ADR-021):
 

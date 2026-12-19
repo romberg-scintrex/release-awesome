@@ -9,6 +9,7 @@ import {
   Newspaper,
   MessageSquareQuote,
   Settings,
+  ShieldCheck,
   Wrench,
   ChevronDown,
   LucideIcon,
@@ -62,6 +63,7 @@ export const ADMIN_NAV_SUBPATHS = [
   { sub: "/tools", label: "Tools", Icon: Wrench, exact: false },
   { sub: "/testimonials", label: "Testimonials", Icon: MessageSquareQuote, exact: false },
   { sub: "/settings", label: "Settings", Icon: Settings, exact: false },
+  { sub: "/account", label: "Account", Icon: ShieldCheck, exact: false },
 ] as const;
 
 export function adminNavItems(username: string): NavItem[] {
