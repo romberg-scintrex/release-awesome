@@ -33,6 +33,7 @@ export const RELEASES: Release[] = [
       "Fixed the hero \"View work\" button pointing to a page that does not exist.",
       "Each portfolio's admin panel now lives at its owner's own address (/username/admin). Other accounts cannot open it, and old /admin links forward to your own panel.",
       "Forgot your password? Request a one-time code by email to set a new one. Changing your password or email from the Account page also needs a code sent to your inbox, and other devices are signed out after a password change.",
+      "You can now permanently delete your own account from the Account page. It removes your portfolio, everything you added and your uploaded files, and asks you to type your username and enter your password first.",
     ],
   },
 ];

@@ -12,9 +12,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Describes only what the platform does today. Account deletion, password
- * reset and similar are not built yet, so nothing here promises them; add them
- * to this text in the same branch that ships the feature.
+ * Describes only what the platform does today. Add a promise to this text in
+ * the same branch that ships the feature behind it (deletion: 0018).
  */
 export default function PrivacyPage() {
   return (
@@ -47,6 +46,20 @@ export default function PrivacyPage() {
           Your account data is protected by access controls so that only you can
           open and change your own admin panel, and we aim to protect it in line
           with the rules that apply.
+        </p>
+
+        <h2 className="mt-8 font-display text-lg font-semibold text-ink-900 dark:text-white">Deleting your account</h2>
+        <p className="mt-2">
+          You can permanently delete your own account from the Account page of
+          your admin panel. This removes your account, your portfolio, everything
+          you added and the files you uploaded, and it cannot be undone. Your
+          username then becomes available for anyone to register.
+        </p>
+        <p className="mt-2">
+          Permanent has limits. Backups kept by our infrastructure provider
+          remain for that provider&apos;s retention period, and contact-form
+          messages already delivered to you or to others cannot be recalled. The
+          record of your consent is deleted together with your account.
         </p>
 
         <h2 className="mt-8 font-display text-lg font-semibold text-ink-900 dark:text-white">Incorrect data and requests</h2>

@@ -44,6 +44,19 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0018` (account-deletion) - in the working tree, **no migration**. First code
+that destroys user data (ADR-023):
+
+- `deleteOwnAccount({confirmUsername, password})` takes no account id: session user ->
+  username match -> fresh-client password check -> purge `{uid}/**` from the media bucket
+  -> `auth.admin.deleteUser` (FKs cascade) -> sign out + revalidate. Storage first, so a
+  failure leaves a retryable account, not ownerless public files.
+- Danger zone with the confirmation dialog on `/:username/admin/account`; absent
+  `SUPABASE_SERVICE_ROLE_KEY` -> a pointer to `/contact`, never a weaker delete.
+- **Never run against production.** Unit tests use injected deps and a fake bucket; the
+  cascade is tested in PGlite. The real flow (task 10.8) needs a Supabase **branch**.
+- Spec: `.claude/specs/account-deletion/tasks.md`.
+
 Branch `0017` (account-recovery) - in the working tree, **no migration**; needs
 Supabase **project settings** (ADR-027, `supabase/email-templates/README.md`):
 
