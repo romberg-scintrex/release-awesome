@@ -44,6 +44,47 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0021` (tenant-onboarding), part 2 - **no migration**. Remaining items of
+`instant-tenant-portfolio` group 6, plus leaks found while doing them:
+
+- **Leaks fixed on the tenant About page** (found by reading it, not by the isolation test):
+  every tenant's `/:username/about` rendered the **operator's Timeline** (`lib/default`),
+  a hard-coded skills chip ("Go · NextJS · Docker"), the background word "ENGINEER", and
+  fell back to `/images/avatar.png`, **a photograph of the operator**, as the portrait.
+  Now: no timeline, no chip, no stock portrait; no scenes -> a plain "About <name>" with the
+  bio. `tenant-isolation.test.ts` forbids those patterns and now also scans
+  `ScrollyTelling` and `lib/admin/queries.ts`.
+- **Admin settings fallback fixed:** `getSettingsForAdmin()` returned `defaultSettings`
+  (the operator's name, **email** and links) when the profile read failed; saving that form
+  would have written them into the tenant's profile. It now returns a blank form.
+- About scenes admin (`/:username/admin/about`): create/edit/delete/publish, at most 3
+  (`MAX_ABOUT_SCENES`, the About page renders three), validated server-side. A scene's
+  button link is rendered into an `href`, so it is checked on write (`safeHref`) and again
+  at render. Add-time limit is enforced in the action, not only the UI.
+- Dashboard shows the tenant's real counts (`getDashboardCounts`, `head:true`, scoped by
+  `user_id`) and a first-run checklist (`lib/admin/checklist.ts`) that hides when complete.
+- **Display name asked at registration** (decision for the 0020 finding): `/api/register`
+  requires `name` (<= 80, no `<>`/control chars) and passes it in the signUp metadata, which
+  `handle_new_user()` already reads - no migration. **Accounts created before this still have
+  the email's local part as their name**; the checklist's first item flags it.
+- Task 6.2 (settings fields that cannot persist) was already done: `SettingsInput` carries
+  only persisted fields. Task 6.5 / G22 (tools vs tech-stack) is branch 0026.
+
+Branch `0021` (tenant-onboarding), part 1 - in the working tree, **no migration**. Guided
+tour of the admin with **driver.js** (new dependency, MIT, no runtime deps):
+
+- `Guide` button in the admin sidebar replays the tour for the current page; the dashboard
+  tour also opens once per username per browser (`localStorage admin-tour-seen:<username>`).
+- Copy and routing are pure data in `lib/admin/tours.ts`; steps point at `data-tour="..."`
+  attributes on the menu items, list/row buttons, forms, settings cards and account cards.
+  A step whose element is absent is skipped. `tours.test.ts` fails if a tour names a
+  `data-tour` id that no markup carries, so renaming a button cannot silently break it.
+- driver.js renders descriptions as HTML: tour copy is static text only, never tenant data
+  (a test rejects `<`/`>`). CSP already allows its inline styles (`style-src 'unsafe-inline'`).
+- Not shown on the consent prompt (the panel is not mounted there).
+- Still to do in 0021: real dashboard counts, About-scenes admin, first-run checklist,
+  and the profile-name default (see 0020 note).
+
 Branch `0020` (tenant-metadata-og) - in the working tree, **no migration**. Link
 previews and JSON-LD use only the tenant's own data (G27):
 

@@ -79,7 +79,7 @@ export function SettingsForm({ initial, userId }: { initial: SiteSettings; userI
   return (
     <form onSubmit={onSubmit} className="space-y-5">
       {/* Profile */}
-      <div className={card}>
+      <div className={card} data-tour="settings-profile">
         <h2 className="font-display text-lg font-semibold">Profile</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
@@ -123,7 +123,7 @@ export function SettingsForm({ initial, userId }: { initial: SiteSettings; userI
       </div>
 
       {/* Socials */}
-      <div className={card}>
+      <div className={card} data-tour="settings-social">
         <h2 className="font-display text-lg font-semibold">Social links</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
@@ -146,7 +146,7 @@ export function SettingsForm({ initial, userId }: { initial: SiteSettings; userI
       </div>
 
       {/* Images */}
-      <div className={card}>
+      <div className={card} data-tour="settings-images">
         <h2 className="font-display text-lg font-semibold">Images</h2>
         <div className="mt-4 grid gap-5 sm:grid-cols-2">
           <MediaUpload
@@ -181,7 +181,7 @@ export function SettingsForm({ initial, userId }: { initial: SiteSettings; userI
       </div>
 
       {/* CV */}
-      <div className={card}>
+      <div className={card} data-tour="settings-cv">
         <h2 className="font-display text-lg font-semibold">CV / Résumé</h2>
         <div className="mt-4">
           <MediaUpload
@@ -207,6 +207,7 @@ export function SettingsForm({ initial, userId }: { initial: SiteSettings; userI
         <button
           type="submit"
           disabled={saving}
+          data-tour="form-save"
           className="inline-flex h-11 items-center gap-2 rounded-xl bg-ink-950 px-5 text-sm font-medium text-white transition-all hover:-translate-y-0.5 disabled:opacity-60 dark:bg-white dark:text-ink-950"
         >
           {saving && <Loader2 size={16} className="animate-spin" />}

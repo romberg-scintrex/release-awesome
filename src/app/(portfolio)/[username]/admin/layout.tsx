@@ -8,6 +8,7 @@ import { requireOwnProfile } from "@/lib/admin/session";
 import { decideAdminAccess } from "@/lib/admin/guard";
 import { adminPath } from "@/lib/admin/paths";
 import { SuspendedNotice } from "@/components/Fragments/SuspendedNotice";
+import { AdminTour } from "@/components/Fragments/AdminTour";
 import { ConsentGate } from "@/components/Fragments/ConsentGate";
 import { needsConsent } from "@/lib/consent";
 import { signOut } from "@/app/admin/action";
@@ -92,8 +93,11 @@ export default async function AdminLayout({
                 {own.email}
               </p>
               
+              <AdminTour username={own.username} />
+
               <Link
                 href={`/${own.username}`}
+                data-tour="view-site"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-ink-500 transition-colors hover:bg-black/[0.04] hover:text-ink-950 dark:text-ink-300 dark:hover:bg-white/5 dark:hover:text-white"
@@ -105,6 +109,7 @@ export default async function AdminLayout({
               <form action={signOut}>
                 <button
                   type="submit"
+                  data-tour="sign-out"
                   className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-ink-500 transition-colors hover:bg-rose-500/10 hover:text-rose-500 dark:text-ink-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                 >
                   <LogOut size={16} />

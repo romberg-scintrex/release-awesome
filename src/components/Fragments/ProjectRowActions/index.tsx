@@ -63,6 +63,7 @@ export function ProjectRowActions({ id, published }: { id: string; published: bo
         onClick={togglePublish}
         disabled={pending}
         title={published ? "Unpublish" : "Publish"}
+        data-tour="row-publish"
         className={cn(
           "inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors",
           published
@@ -76,6 +77,7 @@ export function ProjectRowActions({ id, published }: { id: string; published: bo
         type="button"
         onClick={() => setConfirming(true)}
         title="Delete"
+        data-tour="row-delete"
         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/10 text-ink-400 transition-colors hover:text-rose-500 dark:border-white/10"
       >
         <Trash2 size={14} />

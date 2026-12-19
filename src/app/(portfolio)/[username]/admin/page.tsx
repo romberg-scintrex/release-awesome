@@ -9,6 +9,10 @@ import {
   Wrench,
 } from "lucide-react";
 import { adminPath } from "@/lib/admin/paths";
+import { getDashboardCounts, getSettingsForAdmin } from "@/lib/admin/queries";
+import { requireOwnProfile } from "@/lib/admin/session";
+import { buildChecklist, emailLocalPart } from "@/lib/admin/checklist";
+import { FirstRunChecklist } from "@/components/Fragments/FirstRunChecklist";
 
 export const dynamic = "force-dynamic";
 
@@ -19,32 +23,35 @@ export default async function AdminDashboard({
 }) {
   const { username } = await params;
 
+  // The signed-in owner's own counts and profile - never read from the URL.
+  const [counts, settings, own] = await Promise.all([
+    getDashboardCounts(),
+    getSettingsForAdmin(),
+    requireOwnProfile(),
+  ]);
+
+  const checklist = buildChecklist({
+    name: settings.name,
+    emailLocalPart: emailLocalPart(own?.email),
+    role: settings.role,
+    description: settings.description,
+    heroFrontURL: settings.heroFrontURL,
+    heroBackURL: settings.heroBackURL,
+    publishedProjects: counts.projects.published,
+  });
+
+  const stat = (c: { total: number; published: number }) => ({
+    value: c.total,
+    sub: c.total === 0 ? "none yet" : `${c.published} published`,
+  });
+
   const stats = [
-    {
-      label: "Projects",
-      value: 10,
-      sub: `10 published`,
-      href: adminPath(username, "/projects"),
-      Icon: FolderGit2,
-    },
-    {
-      label: "Blog posts",
-      value: 6,
-      sub: `6 published`,
-      href: adminPath(username, "/blog"),
-      Icon: Newspaper,
-    },
-    {
-      label: "Tools",
-      value: 4,
-      sub: `4 published`,
-      href: adminPath(username, "/tools"),
-      Icon: Wrench,
-    },
+    { label: "Projects", ...stat(counts.projects), href: adminPath(username, "/projects"), Icon: FolderGit2 },
+    { label: "Blog posts", ...stat(counts.blogs), href: adminPath(username, "/blog"), Icon: Newspaper },
+    { label: "Tools", ...stat(counts.tools), href: adminPath(username, "/tools"), Icon: Wrench },
     {
       label: "Testimonials",
-      value: 3,
-      sub: `3 published`,
+      ...stat(counts.testimonials),
       href: adminPath(username, "/testimonials"),
       Icon: MessageSquareQuote,
     },
@@ -66,7 +73,9 @@ export default async function AdminDashboard({
         </Link>
       </header>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <FirstRunChecklist username={username} checklist={checklist} />
+
+      <div className="mt-8 grid gap-4 sm:grid-cols-2" data-tour="stats">
         {stats.map(({ label, value, sub, href, Icon }) => (
           <Link
             key={label}

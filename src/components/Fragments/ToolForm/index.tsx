@@ -114,7 +114,7 @@ export function ToolForm({
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className={labelCls} htmlFor="name">Name</label>
-            <input id="name" className={input} value={name} onChange={(e) => onNameChange(e.target.value)} />
+            <input id="name" data-tour="form-title" className={input} value={name} onChange={(e) => onNameChange(e.target.value)} />
           </div>
           <div>
             <label className={labelCls} htmlFor="slug">Slug</label>
@@ -245,7 +245,7 @@ export function ToolForm({
       </div>
 
       {/* Visibility */}
-      <div className={card}>
+      <div className={card} data-tour="form-publish">
         <h2 className="font-display text-lg font-semibold">Visibility</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
@@ -273,6 +273,7 @@ export function ToolForm({
         <button
           type="submit"
           disabled={saving}
+          data-tour="form-save"
           className="inline-flex h-11 items-center gap-2 rounded-xl bg-ink-950 px-5 text-sm font-medium text-white transition-all hover:-translate-y-0.5 disabled:opacity-60 dark:bg-white dark:text-ink-950"
         >
           {saving && <Loader2 size={16} className="animate-spin" />}

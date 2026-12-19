@@ -110,3 +110,17 @@ export interface ToolInput {
   published: boolean;
   sortOrder: number;
 }
+/** An About-page scene as the admin edits it. Maps to `about_scenes`. */
+export interface AboutSceneInput {
+  /** Position on the About page, 1..MAX_ABOUT_SCENES. Stored as `scene_order`. */
+  sceneOrder: number;
+  badgeText: string;
+  titlePrimary: string;
+  titleHighlight: string;
+  description: string;
+  textPosition: "left" | "right";
+  bgKineticText: string;
+  buttonLabel: string;
+  buttonUrl: string;
+  published: boolean;
+}

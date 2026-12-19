@@ -3,7 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import type { ToolInput, SettingsInput, ProjectInput, BlogInput } from "@/lib/admin/types";
+import type { ToolInput, SettingsInput, ProjectInput, BlogInput, AboutSceneInput } from "@/lib/admin/types";
+import { MAX_ABOUT_SCENES, validateAboutScene } from "@/lib/admin/about-scene";
 import { getOwnProfile, getBlogById } from "@/lib/admin/queries";
 import { resolvePublishedAt } from "@/lib/admin/publish";
 import { adminPath } from "@/lib/admin/paths";
@@ -453,5 +454,79 @@ export async function setBlogPublished(
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
   await revalidateBlogs();
+  return { ok: true };
+}
+
+
+// ─── About scenes (per-tenant) ───────────────────────────────────────────────
+
+/** Refreshes the caller's About admin and their public About page. */
+async function revalidateAbout() {
+  const own = await getOwnProfile();
+  if (!own?.username) return;
+  revalidatePath(adminPath(own.username, "/about"));
+  revalidatePath(`/${own.username}/about`);
+}
+
+export async function createAboutScene(input: AboutSceneInput): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+
+  const checked = validateAboutScene(input);
+  if (!checked.ok) return checked;
+
+  // The About page shows three scenes; a fourth would be stored and never seen.
+  const { count } = await supabase
+    .from("about_scenes")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id);
+  if ((count ?? 0) >= MAX_ABOUT_SCENES) {
+    return { ok: false, error: `You can have at most ${MAX_ABOUT_SCENES} scenes. Edit or delete one instead.` };
+  }
+
+  const { error } = await supabase
+    .from("about_scenes")
+    .insert({ user_id: user.id, ...checked.value });
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+export async function updateAboutScene(id: string, input: AboutSceneInput): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+
+  const checked = validateAboutScene(input);
+  if (!checked.ok) return checked;
+
+  const { error } = await supabase
+    .from("about_scenes")
+    .update(checked.value)
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+export async function deleteAboutScene(id: string): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+  const { error } = await supabase.from("about_scenes").delete().eq("id", id).eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+export async function setAboutScenePublished(id: string, published: boolean): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+  const { error } = await supabase
+    .from("about_scenes")
+    .update({ published })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
   return { ok: true };
 }

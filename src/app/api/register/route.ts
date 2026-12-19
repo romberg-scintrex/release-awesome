@@ -41,6 +41,9 @@ const MAX_PER_WINDOW = 3;
 const limiter = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_PER_WINDOW });
 
 
+/** The display name shown on the portfolio; without one it would default to the email. */
+const NAME_MAX = 80;
+
 const CONSENT_MESSAGE = "Please accept the Terms and Privacy notice to create an account.";
 
 function bad(error: string, status = 422) {
@@ -89,6 +92,8 @@ export async function POST(req: Request) {
 
   const username = normalizeUsername(toStr(payload.username));
   const email = toStr(payload.email).trim();
+  // Collapse runs of whitespace: this becomes the public title of the portfolio.
+  const name = toStr(payload.name).replace(/\s+/g, " ").trim();
   const password = toStr(payload.password);
   const company = toStr(payload.company); // honeypot (raw, untrimmed)
   const token = toStr(payload.turnstileToken);
@@ -109,6 +114,9 @@ export async function POST(req: Request) {
 
   // 3) Server-side validation
   if (!isValidUsernameFormat(username)) return bad(USERNAME_ERROR_MESSAGE.format);
+  if (!name || name.length > NAME_MAX || /[\u0000-\u001f\u007f<>]/.test(name)) {
+    return bad(`Please enter your name (up to ${NAME_MAX} characters).`);
+  }
   if (!email || !isEmail(email)) {
     return bad("Please enter a valid email address.");
   }
@@ -134,7 +142,7 @@ export async function POST(req: Request) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username, consent: true, consent_version: CONSENT_VERSION } },
+    options: { data: { username, name, consent: true, consent_version: CONSENT_VERSION } },
   });
 
   if (error) {
