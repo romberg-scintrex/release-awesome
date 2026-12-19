@@ -87,6 +87,11 @@ both manual.** Numbering note: the unmerged job-recommendations spec (commit 8e3
   `supabase/seed.sql` is marked stale (it predates multi-tenancy).
 - **Coverage** (G8): excludes cut from ~40 entries to tests, types, Next entry points and WebGL.
   Lines coverage went from 56.9% (inflated) to **47.8%**. `src/proxy.ts` (the auth/route guard) is 0%.
+
+Branch `0024` (chore-small-fixes: S1, S2, S4, S7). S1 (dashboard counts, 0021), S2 (`notify-client`
+deleted, 0023) and S4 (`.bak`, `coverage.out`, 0023) were already done by earlier branches. New here
+(S7): removed `class-variance-authority`, `autoprefixer`, `tailwindcss-animate`, and the dead
+`TELEGRAM_*` lines in `.env.local.example` (nothing reads them). No migration, no behaviour change.
 - **Still the operator's:** enable Supabase CAPTCHA; the rate limiter remains per-instance (ADR-011).
 - Not done: a per-portfolio `lastModified` beyond the profile's, a sitemap index for > 5000
   tenants, and any automated detection of spam content.
