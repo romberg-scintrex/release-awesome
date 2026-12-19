@@ -44,6 +44,22 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0016` (admin-under-username) - in the working tree, **no migration, no production
+step**. The CMS moves from `/admin/*` to `/:username/admin/*` (ADR-021):
+
+- Files: `src/app/(portfolio)/[username]/admin/**`. The tenant public pages moved into the
+  route group `[username]/(site)/` (URLs unchanged; `routeKind`/`footerKind` unchanged).
+- Guard: `lib/admin/guard.ts` `decideAdminAccess(urlUsername, own)`; the admin layout
+  redirects a signed-in user whose URL username differs (case, unknown name included) to
+  their own panel, and a signed-out visitor to `/login`. Data stays session-scoped; no
+  query or action takes a username (`lib/admin/paths.test.ts` P7).
+- `/admin` and `/admin/<anything>` remain as redirect stubs to the caller's own panel;
+  `.`/`..` segments are dropped. `/admin/login` still redirects to `/login`.
+- Links are built with `adminPath(username, sub)`; a test forbids hand-written
+  `/admin/<x>` literals in CMS files. Forms take a required `username` prop.
+- Known gaps: dashboard stats are still hard-coded (0021); no integration test of two
+  real users (needs a Supabase branch); no browser check of the signed-in flow yet.
+
 Branch `0015` (tenant-scoped-chrome) - in the working tree, **no migration, no production
 step**. It removes the platform owner's identity from everything a tenant portfolio
 renders (G24, G25, G26):

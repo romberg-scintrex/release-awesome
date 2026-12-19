@@ -14,6 +14,7 @@ import {
   LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { adminPath } from "@/lib/admin/paths";
 
 interface NavChild {
   href: string;
@@ -50,21 +51,35 @@ interface NavItem {
  * src/components/Layouts/AdminNavbar/index.test.ts asserts every href here
  * resolves to a real page, so re-adding one early fails CI.
  */
-export const ADMIN_NAV_ITEMS: NavItem[] = [
-  { href: "/admin", label: "Dashboard", Icon: LayoutDashboard, exact: true },
-  { href: "/admin/projects", label: "Projects", Icon: FolderGit2, exact: false },
-  { href: "/admin/blog", label: "Blog", Icon: Newspaper, exact: false },
-  { href: "/admin/tools", label: "Tools", Icon: Wrench, exact: false },
-  { href: "/admin/testimonials", label: "Testimonials", Icon: MessageSquareQuote, exact: false },
-  { href: "/admin/settings", label: "Settings", Icon: Settings, exact: false },
-];
+/**
+ * The items as sub-paths under `/:username/admin`. `href` is built per user by
+ * `adminNavItems`; keeping the sub-path here is what the route test checks.
+ */
+export const ADMIN_NAV_SUBPATHS = [
+  { sub: "", label: "Dashboard", Icon: LayoutDashboard, exact: true },
+  { sub: "/projects", label: "Projects", Icon: FolderGit2, exact: false },
+  { sub: "/blog", label: "Blog", Icon: Newspaper, exact: false },
+  { sub: "/tools", label: "Tools", Icon: Wrench, exact: false },
+  { sub: "/testimonials", label: "Testimonials", Icon: MessageSquareQuote, exact: false },
+  { sub: "/settings", label: "Settings", Icon: Settings, exact: false },
+] as const;
 
-export function NavbarAdmin() {
+export function adminNavItems(username: string): NavItem[] {
+  return ADMIN_NAV_SUBPATHS.map(({ sub, label, Icon, exact }) => ({
+    href: adminPath(username, sub),
+    label,
+    Icon,
+    exact,
+  }));
+}
+
+export function NavbarAdmin({ username }: Readonly<{ username: string }>) {
   const pathname = usePathname();
+  const items = adminNavItems(username);
 
   return (
     <nav className="mt-6 space-y-1">
-      {ADMIN_NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         if (item.children) {
           return <NavGroup key={item.label} item={item} pathname={pathname} />;
         }

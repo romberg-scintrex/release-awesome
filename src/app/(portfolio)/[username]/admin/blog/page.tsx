@@ -2,10 +2,16 @@ import Link from "next/link";
 import { Plus, Pencil, Newspaper } from "lucide-react";
 import { getListBlogs } from "@/lib/admin/queries";
 import { BlogRowActions } from "@/components/Fragments/BlogRowActions";
+import { adminPath } from "@/lib/admin/paths";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminBlog() {
+export default async function AdminBlog({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}) {
+  const { username } = await params;
   // The per-tenant `blogs` table, owner-scoped. NOT the legacy single-owner
   // `posts`, which has no user_id and cannot be scoped at all.
   const posts = await getListBlogs();
@@ -22,7 +28,7 @@ export default async function AdminBlog() {
           </p>
         </div>
         <Link
-          href="/admin/blog/new"
+          href={adminPath(username, "/blog/new")}
           className="inline-flex items-center gap-2 rounded-full bg-ink-950 px-4 py-2 text-sm font-medium text-white transition-transform hover:-translate-y-0.5 dark:bg-white dark:text-ink-950"
         >
           <Plus size={16} />
@@ -73,7 +79,7 @@ export default async function AdminBlog() {
               </div>
 
               <Link
-                href={`/admin/blog/${p.id}`}
+                href={adminPath(username, `/blog/${p.id}`)}
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-black/10 px-3 text-xs font-medium text-ink-600 transition-colors hover:text-ink-950 dark:border-white/10 dark:text-ink-300 dark:hover:text-white"
               >
                 <Pencil size={13} />

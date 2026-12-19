@@ -7,6 +7,7 @@ import { Loader2, UserPlus, MailCheck } from "lucide-react";
 import { Field } from "@/components/Elements/Field";
 import { Turnstile } from "@/components/Elements/Turnstile";
 import { ConsentCheckbox } from "@/components/Fragments/ConsentCheckbox";
+import { adminPath } from "@/lib/admin/paths";
 import { cn, inputClasses } from "@/lib/utils";
 import {
   USERNAME_MIN,
@@ -84,9 +85,10 @@ export function RegisterForm() {
         return;
       }
 
-      // The CMS still lives at /admin until it moves under the username
-      // (ADR-021, branch 0016); `data.username` is what that move will use.
-      router.push("/admin");
+      // Straight into the new tenant's own panel. `data.username` is what the
+      // server read back from the row the trigger wrote; /admin is the fallback
+      // entry, which redirects a signed-in user to their own panel anyway.
+      router.push(data.username ? adminPath(data.username) : "/admin");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");

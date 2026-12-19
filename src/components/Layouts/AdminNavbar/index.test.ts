@@ -9,48 +9,42 @@
  */
 import { describe, it, expect } from "vitest";
 import { existsSync } from "node:fs";
-import { ADMIN_NAV_ITEMS } from "./index";
+import { ADMIN_NAV_SUBPATHS, adminNavItems } from "./index";
 
-/** "/admin/tools" -> "src/app/admin/tools/page.tsx" */
-function pageFor(href: string): string {
-  return `src/app${href}/page.tsx`;
+/** "/projects" -> "src/app/(portfolio)/[username]/admin/projects/page.tsx" */
+function pageFor(sub: string): string {
+  return `src/app/(portfolio)/[username]/admin${sub}/page.tsx`;
 }
 
-function allHrefs(): string[] {
-  return ADMIN_NAV_ITEMS.flatMap((item) => [
-    ...(item.href ? [item.href] : []),
-    ...(item.children ?? []).map((c) => c.href),
-  ]);
-}
+const SUBS: string[] = ADMIN_NAV_SUBPATHS.map((i) => i.sub);
 
 describe("admin navigation", () => {
   it("has at least the dashboard", () => {
-    expect(allHrefs()).toContain("/admin");
+    expect(SUBS).toContain("");
   });
 
-  it.each(allHrefs())("%s resolves to a real page", (href) => {
-    expect(existsSync(pageFor(href))).toBe(true);
+  it.each(SUBS)("%j resolves to a real page", (sub) => {
+    expect(existsSync(pageFor(sub))).toBe(true);
   });
 
   it("links to no page that does not exist", () => {
-    const missing = allHrefs().filter((href) => !existsSync(pageFor(href)));
-    expect(missing).toEqual([]);
+    expect(SUBS.filter((sub) => !existsSync(pageFor(sub)))).toEqual([]);
+  });
+
+  it("builds every href under the user's own admin path", () => {
+    for (const item of adminNavItems("alice")) {
+      expect(item.href).toMatch(/^\/alice\/admin(\/|$)/);
+    }
   });
 
   it("does not link to the surfaces that are still deferred", () => {
-    // Projects and Blog returned on 2026-11-01 once their pages were built.
     // The About pair has no page yet, so a link to it is still a trap.
-    const deferred = ["/admin/about/section1", "/admin/about/section2"];
-    const hrefs = allHrefs();
-    for (const href of deferred) {
-      expect(hrefs).not.toContain(href);
+    for (const sub of ["/about/section1", "/about/section2"]) {
+      expect(SUBS).not.toContain(sub);
     }
   });
 
-  it("links to the surfaces whose pages now exist", () => {
-    const hrefs = allHrefs();
-    for (const href of ["/admin/projects", "/admin/blog"]) {
-      expect(hrefs).toContain(href);
-    }
+  it("links to Projects and Blog, whose pages exist", () => {
+    for (const sub of ["/projects", "/blog"]) expect(SUBS).toContain(sub);
   });
 });

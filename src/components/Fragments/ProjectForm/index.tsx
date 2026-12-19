@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { adminPath } from "@/lib/admin/paths";
 import { Eye, EyeOff, Loader2, Save, Star } from "lucide-react";
 import { PROJECT_CATEGORIES, type GalleryItem, type Project, type ProjectCategory } from "@/lib/types";
 import type { ProjectInput } from "@/lib/admin/types";
@@ -30,7 +31,8 @@ const GRADIENTS = [
 export function ProjectForm({
   initial,
   userId,
-}: Readonly<{ initial?: Project; userId: string }>) {
+  username,
+}: Readonly<{ initial?: Project; userId: string; username: string }>) {
   const router = useRouter();
   const editing = Boolean(initial);
 
@@ -101,7 +103,7 @@ export function ProjectForm({
       setError(res.error ?? "Could not save this project.");
       return;
     }
-    router.push("/admin/projects");
+    router.push(adminPath(username, "/projects"));
     router.refresh();
   }
 

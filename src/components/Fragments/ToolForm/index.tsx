@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { adminPath } from "@/lib/admin/paths";
 import { Loader2 } from "lucide-react";
 import type { Tool, ToolKind } from "@/lib/types";
 import type { ToolInput } from "@/lib/admin/types";
@@ -27,7 +28,16 @@ const card =
   "rounded-2xl border border-black/10 bg-white p-6 dark:border-white/10 dark:bg-ink-900";
 
 
-export function ToolForm({ initial, userId }: { initial?: Tool; userId: string }) {
+export function ToolForm({
+  initial,
+  userId,
+  username,
+}: {
+  initial?: Tool;
+  userId: string;
+  /** Whose panel this is, for the post-save redirect. See lib/admin/paths.ts. */
+  username: string;
+}) {
   const router = useRouter();
   const editing = Boolean(initial);
 
@@ -92,7 +102,7 @@ export function ToolForm({ initial, userId }: { initial?: Tool; userId: string }
       setSaving(false);
       return;
     }
-    router.push("/admin/tools");
+    router.push(adminPath(username, "/tools"));
     router.refresh();
   }
 
@@ -270,7 +280,7 @@ export function ToolForm({ initial, userId }: { initial?: Tool; userId: string }
         </button>
         <button
           type="button"
-          onClick={() => router.push("/admin/tools")}
+          onClick={() => router.push(adminPath(username, "/tools"))}
           className="inline-flex h-11 items-center rounded-xl border border-black/10 px-5 text-sm font-medium text-ink-600 hover:text-ink-950 dark:border-white/10 dark:text-ink-300 dark:hover:text-white"
         >
           Cancel

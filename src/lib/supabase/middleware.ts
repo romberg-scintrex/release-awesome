@@ -1,12 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
+import { routeKind } from "@/lib/routes";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next( { request } );
 
   const { pathname } = request.nextUrl;
-  const isAdmin = pathname.startsWith("/admin");
+  // The CMS is `/admin` (the entry stub) and `/:username/admin/*` (ADR-021).
+  const isAdmin = routeKind(pathname) === "cms";
   // /admin/login is a permanent-redirect stub to /login. Excluded from the
   // auth gate below so that redirect can actually run instead of the gate
   // bouncing the request first.
