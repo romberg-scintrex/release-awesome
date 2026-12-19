@@ -4,15 +4,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowLeft, Command } from "lucide-react";
+import { PlatformFooter } from "@/components/Layouts/PlatformFooter";
+import { routeKind } from "@/lib/routes";
 
 export default function NotFound() {
   const pathname = usePathname();
-  const isAdmin = pathname?.startsWith("/admin");
+  const isAdmin = routeKind(pathname ?? "/") === "cms";
+  // A tenant path that 404s never reaches the tenant layout, so nothing there
+  // renders a footer; SiteFrame leaves tenant paths to that layout. Platform
+  // pages get theirs from PlatformShell, the legacy pages from the old Footer.
+  const needsFooter = routeKind(pathname ?? "/") === "tenant";
 
+  // /admin is the entry that sends a signed-in user to their own panel.
   const backHref = isAdmin ? "/admin" : "/";
   const backLabel = isAdmin ? "Back to Dashboard" : "Back to Home";
 
   return (
+    <>
     <section className="relative isolate min-h-screen overflow-hidden flex items-center">
       <div className="container relative pt-32 pb-24 text-center">
         <motion.div
@@ -70,5 +78,7 @@ export default function NotFound() {
         </motion.div>
       </div>
     </section>
+    {needsFooter && <PlatformFooter />}
+    </>
   );
 }

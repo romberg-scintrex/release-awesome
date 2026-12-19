@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cn, jsonLdHtml, ROLES, SITE, TEXT_LINE1, TEXT_LINE2 } from "./utils";
+import { cn, jsonLdHtml, SITE } from "./utils";
 
 describe("cn (className utility)", () => {
   it("merges class names", () => {
@@ -62,14 +62,6 @@ describe("jsonLdHtml", () => {
 });
 
 describe("Constants", () => {
-  it("ROLES is a non-empty array of strings", () => {
-    expect(ROLES.length).toBeGreaterThan(0);
-    ROLES.forEach((role) => {
-      expect(typeof role).toBe("string");
-      expect(role.length).toBeGreaterThan(0);
-    });
-  });
-
   it("SITE has required fields", () => {
     expect(SITE.name).toBeTruthy();
     expect(SITE.url).toBeTruthy();
@@ -77,11 +69,6 @@ describe("Constants", () => {
     expect(SITE.description).toBeTruthy();
     expect(SITE.social.github).toContain("github.com");
     expect(SITE.social.linkedin).toContain("linkedin.com");
-  });
-
-  it("TEXT_LINE1 and TEXT_LINE2 are non-empty", () => {
-    expect(TEXT_LINE1.length).toBeGreaterThan(0);
-    expect(TEXT_LINE2.length).toBeGreaterThan(0);
   });
 
   it("SITE.url is a valid URL", () => {

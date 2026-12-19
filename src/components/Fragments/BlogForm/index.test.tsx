@@ -41,7 +41,7 @@ beforeEach(() => {
 describe("BlogForm", () => {
   it("derives the slug from the title until the slug is touched", async () => {
     const user = userEvent.setup();
-    render(<BlogForm userId="u1" />);
+    render(<BlogForm userId="u1" username="alice" />);
 
     await user.type(screen.getByLabelText("Title"), "Hello World");
     expect(screen.getByLabelText("Slug")).toHaveValue("hello-world");
@@ -55,7 +55,7 @@ describe("BlogForm", () => {
 
   it("shows the action's error and keeps every entered value", async () => {
     const user = userEvent.setup();
-    render(<BlogForm userId="u1" />);
+    render(<BlogForm userId="u1" username="alice" />);
 
     await user.type(screen.getByLabelText("Title"), "My Post");
     await user.type(screen.getByLabelText("Summary"), "A summary");
@@ -73,17 +73,17 @@ describe("BlogForm", () => {
   it("navigates to the list on success", async () => {
     h.createBlog.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
-    render(<BlogForm userId="u1" />);
+    render(<BlogForm userId="u1" username="alice" />);
 
     await user.type(screen.getByLabelText("Title"), "My Post");
     await user.click(screen.getByRole("button", { name: /create post/i }));
 
-    expect(h.push).toHaveBeenCalledWith("/admin/blog");
+    expect(h.push).toHaveBeenCalledWith("/alice/admin/blog");
   });
 
   it("offers no tags, featured or ordering control", () => {
     // blogs has no such columns; a control for one would silently not save.
-    render(<BlogForm userId="u1" />);
+    render(<BlogForm userId="u1" username="alice" />);
     expect(screen.queryByLabelText(/tags/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /featured/i })).toBeNull();
     expect(screen.queryByLabelText(/order/i)).toBeNull();
@@ -91,7 +91,7 @@ describe("BlogForm", () => {
 
   it("renders a Markdown preview without touching the stored value", async () => {
     const user = userEvent.setup();
-    render(<BlogForm userId="u1" />);
+    render(<BlogForm userId="u1" username="alice" />);
 
     await user.type(screen.getByLabelText("Content — Markdown"), "# Heading");
     await user.click(screen.getByRole("button", { name: /preview/i }));
@@ -110,7 +110,7 @@ describe("BlogForm", () => {
         async (title) => {
           h.createBlog.mockResolvedValue({ ok: false, error: "nope" });
           const user = userEvent.setup();
-          const { unmount } = render(<BlogForm userId="u1" />);
+          const { unmount } = render(<BlogForm userId="u1" username="alice" />);
 
           const input = screen.getByLabelText("Title");
           await user.clear(input);

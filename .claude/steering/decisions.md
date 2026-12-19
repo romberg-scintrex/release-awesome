@@ -450,3 +450,65 @@ pages. Tenant heroes need their own design — which is also an opportunity, sin
 [`specs/landing-3d-experience`](../specs/landing-3d-experience/design.md), is a
 candidate to repurpose for tenant portfolios instead — reconsider that deletion
 in light of this ADR.
+
+---
+
+## ADR-026 — A public release log, for production changes only
+
+**Status:** Accepted
+**Date:** 2026-12-20
+
+The log is **platform-wide**: one history of every change tagged to production
+for the whole project, not a per-tenant feature (there is no
+`/:username/releases`, and tenants cannot edit it).
+
+`/releases` lists releases and `/releases/tag/:version` shows one, headed
+`v1.0 - 20 December 2026`. The data is a checked-in file, `src/lib/releases.ts`,
+newest first, and an entry is added **only when the change is live in production**.
+
+**Why a file, not git tags or the GitHub API.** It needs no token, no network
+call at build or request time, and no failure mode on the public page. The cost
+is that it is hand-maintained, so "production only" is a convention (stated in
+the file header and in `workflow.md`'s definition of done), not an enforced rule.
+Deriving it from GitHub Releases is possible later and would replace the file.
+
+**Consequences.**
+
+- `releases` is a **root static segment**, so it is in `ROOT_STATIC_SEGMENTS` and
+  must be in `reserved_usernames`: migration `0008_reserve_releases.sql`. Its
+  precheck (no existing profile named `releases`) must pass before it is applied.
+  `routes.test.ts` now reads all migrations, not just `0006`.
+- Tags must match `v<n>(.<n>)*`; anything else, or a tag absent from the log, is a
+  404 (`dynamicParams = false`).
+- The first entry (`v1.0`, 2026-12-20, security hardening) was drafted by the
+  implementer; the operator owns the real version numbers and dates.
+
+## ADR-027 — Password reset and credential changes use emailed one-time codes
+
+**Context.** With *Confirm email* off (ADR-020) one mistyped address at signup is
+unrecoverable, and the contact form delivers to `auth.users.email`, so a wrong or
+hijacked address silently redirects visitors' messages. The product also needs
+password changes that a stolen session cookie cannot perform alone.
+
+**Decision.** Use Supabase Auth's own OTP flows; build no token or code storage here.
+
+| Flow | Calls | Proof required |
+|------|-------|----------------|
+| Forgot password | `POST /api/auth/recover` (Turnstile, rate limit, generic answer) -> `verifyOtp(type: "recovery")` -> `updateUser({password})` | the code emailed to the account address |
+| Change password (signed in) | `reauthenticate()` -> `updateUser({password, nonce})` | the code emailed to the current address |
+| Change email (signed in) | `updateUser({email})` -> `verifyOtp(type: "email_change")` | the code(s) emailed to the new and, with Secure email change, the old address |
+
+The templates carry `{{ .Token }}` and no link (`supabase/email-templates/`). After a
+reset or password change every other session is signed out. Notification mail after
+a change is Supabase's own security notification, not ours.
+
+**Consequences.**
+- The guarantees live in **project settings**, not code: Secure password change ON,
+  Secure email change ON. With either off the nonce / old-address code is optional and
+  the OTP step is bypassable by a stolen session. They cannot be checked from the repo
+  and are a production step (C4).
+- No new root segment: recovery is `/login/recover`, the account page is
+  `/:username/admin/account`, so no `reserved_usernames` migration.
+- The forgot-password answer never depends on whether the account exists.
+- Not testable end to end on production (AGENTS.md: no new `auth.users` rows); the
+  flow needs a Supabase branch. Unit tests mock the Auth client.

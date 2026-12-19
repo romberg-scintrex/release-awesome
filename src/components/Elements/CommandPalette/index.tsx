@@ -20,8 +20,8 @@ import {
   LogIn,
   UserPlus,
 } from "lucide-react";
-import { GithubIcon, LinkedinIcon, FacebookIcon } from "@/components/Elements/Icons";
-import { useSettings } from "@/components/Elements/Providers/SettingsProvider";
+import { SOCIAL_ICONS } from "@/components/Elements/Icons";
+import type { PaletteContact } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import { notifyCV } from "@/lib/notify-client";
 
@@ -35,7 +35,19 @@ interface Command {
   keywords?: string;
 }
 
-export function CommandPalette() {
+/**
+ * The Cmd/Ctrl+K palette.
+ *
+ * It is told who it belongs to, and offers only that: with a `username` it
+ * navigates that tenant's pages and offers that tenant's own CV, email and
+ * social links; without one (platform pages) it offers platform navigation
+ * only. It reads no global settings, so it cannot surface the platform owner's
+ * email, CV or accounts on someone else's portfolio.
+ */
+export function CommandPalette({
+  username,
+  contact,
+}: Readonly<{ username?: string; contact?: PaletteContact }> = {}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -45,7 +57,7 @@ export function CommandPalette() {
   const lastFocused = useRef<HTMLElement | null>(null);
   const router = useRouter();
   const { setTheme, resolvedTheme } = useTheme();
-  const settings = useSettings();
+  const base = username ? `/${username}` : "";
 
   const close = () => {
     setOpen(false);
@@ -58,14 +70,25 @@ export function CommandPalette() {
     close();
   };
 
-  const commands: Command[] = useMemo(
-    () => [
-      { id: "home", label: "Home", group: "Navigate", icon: Home, perform: () => go("/"), keywords: "landing main" },
-      { id: "about", label: "About", group: "Navigate", icon: User, perform: () => go("/about"), keywords: "bio story me" },
-      { id: "contact", label: "Contact", group: "Navigate", icon: Mail, perform: () => go("/contact"), keywords: "email reach" },
+  const commands: Command[] = useMemo(() => {
+    const navigate: Command[] = username
+      ? [
+          { id: "home", label: "Home", group: "Navigate", icon: Home, perform: () => go(base), keywords: "landing main" },
+          { id: "about", label: "About", group: "Navigate", icon: User, perform: () => go(`${base}/about`), keywords: "bio story me" },
+          { id: "blog", label: "Blog", group: "Navigate", icon: User, perform: () => go(`${base}/blog`), keywords: "posts writing" },
+          { id: "contact", label: "Contact", group: "Navigate", icon: Mail, perform: () => go(`${base}/contact`), keywords: "email reach" },
+        ]
+      : [
+          { id: "home", label: "Home", group: "Navigate", icon: Home, perform: () => go("/"), keywords: "landing main" },
+          { id: "contact", label: "Contact the administrator", group: "Navigate", icon: Mail, perform: () => go("/contact"), keywords: "email reach support" },
+        ];
+
+    const account: Command[] = [
       { id: "login", label: "Sign in", group: "Navigate", icon: LogIn, perform: () => go("/login"), keywords: "log in admin dashboard" },
       { id: "register", label: "Create your portfolio", group: "Navigate", icon: UserPlus, perform: () => go("/register"), keywords: "sign up join register new" },
+    ];
 
+    const actions: Command[] = [
       {
         id: "theme",
         label: resolvedTheme === "dark" ? "Switch to light theme" : "Switch to dark theme",
@@ -77,65 +100,52 @@ export function CommandPalette() {
         },
         keywords: "appearance mode dark light",
       },
-      {
+    ];
+
+    // The tenant's own details, each only if they set it.
+    if (contact?.cvURL) {
+      const href = contact.cvURL;
+      actions.push({
         id: "cv",
         label: "Download CV (PDF)",
         group: "Actions",
         icon: Download,
         perform: () => {
           notifyCV();
-          window.open(settings.cvURL ?? "/cv.pdf", "_blank");
+          window.open(href, "_blank", "noopener,noreferrer");
           close();
         },
         keywords: "resume pdf download",
-      },
-      {
+      });
+    }
+    if (contact?.email) {
+      const email = contact.email;
+      actions.push({
         id: "email",
-        label: `Email - ${settings.email}`,
+        label: `Email - ${email}`,
         group: "Actions",
         icon: Mail,
         perform: () => {
-          window.location.href = `mailto:${settings.email}`;
+          window.location.href = `mailto:${email}`;
           close();
         },
         keywords: "contact mail",
-      },
+      });
+    }
 
-      {
-        id: "github",
-        label: "GitHub",
-        hint: "@dimasyudhana",
-        group: "Social",
-        icon: GithubIcon,
-        perform: () => {
-          window.open(settings.social.github, "_blank");
-          close();
-        },
-        keywords: "git code repos",
+    const social: Command[] = (contact?.social ?? []).map((s) => ({
+      id: s.key,
+      label: s.label,
+      group: "Social" as const,
+      icon: SOCIAL_ICONS[s.key],
+      perform: () => {
+        window.open(s.href, "_blank", "noopener,noreferrer");
+        close();
       },
-      {
-        id: "linkedin",
-        label: "LinkedIn",
-        group: "Social",
-        icon: LinkedinIcon,
-        perform: () => {
-          window.open(settings.social.linkedin, "_blank");
-          close();
-        },
-      },
-      {
-        id: "facebook",
-        label: "Facebook",
-        group: "Social",
-        icon: FacebookIcon,
-        perform: () => {
-          window.open(settings.social.facebook, "_blank");
-          close();
-        },
-      },
-    ],
-    [resolvedTheme, setTheme, router, settings], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+    }));
+
+    return [...navigate, ...account, ...actions, ...social];
+  }, [resolvedTheme, setTheme, router, username, base, contact]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

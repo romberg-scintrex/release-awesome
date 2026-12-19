@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { adminPath } from "@/lib/admin/paths";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
@@ -30,7 +31,8 @@ const card = "rounded-2xl border border-black/10 bg-white p-6 dark:border-white/
 export function BlogForm({
   initial,
   userId,
-}: Readonly<{ initial?: BlogPost; userId: string }>) {
+  username,
+}: Readonly<{ initial?: BlogPost; userId: string; username: string }>) {
   const router = useRouter();
   const editing = Boolean(initial);
 
@@ -75,7 +77,7 @@ export function BlogForm({
       setError(res.error ?? "Could not save this post.");
       return;
     }
-    router.push("/admin/blog");
+    router.push(adminPath(username, "/blog"));
     router.refresh();
   }
 

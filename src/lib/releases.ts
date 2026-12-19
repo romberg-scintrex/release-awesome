@@ -1,0 +1,62 @@
+/**
+ * Release log for the WHOLE PROJECT, served at /releases and
+ * /releases/tag/:version. It is the platform's own history of what was tagged
+ * and shipped to production - never per tenant, and tenants cannot edit it.
+ *
+ * Add an entry ONLY for a change that is live in production - this is the
+ * public record of what shipped, not a roadmap. Newest first. `version` is
+ * "v<major>.<minor>"; `date` is the production deploy date (YYYY-MM-DD).
+ */
+export interface Release {
+  version: string;
+  date: string;
+  title: string;
+  changes: string[];
+}
+
+export const RELEASES: Release[] = [
+  {
+    version: "v1.0",
+    date: "2026-12-20",
+    title: "Security hardening",
+    changes: [
+      "Closed write access to legacy site settings and posts for signed-in users.",
+      "Protected profile identity fields (id, username, status) from self-edit.",
+      "Added platform pages: Terms, Privacy, Contact the administrator (with topic selection) and this release log.",
+      "Reserved the `releases` username so it cannot shadow the release pages.",
+      "Platform pages now fit one screen with the footer always visible, on desktop and mobile.",
+      "Separated the footers: one platform footer for platform pages, and each portfolio's footer now shows only that owner's own details.",
+      "Portfolio footer links are validated, so a stored javascript: or malformed link is no longer rendered.",
+      "Registration now requires consent to the Terms and Privacy notice, recorded with its date and version and enforced by the database.",
+      "New portfolios go live as soon as they are created; the manual review step was removed, and a suspended state replaces it as an administrator takedown.",
+      "Each portfolio's hero, command palette and writing section now show only that owner's own details and posts, with no fallback to another owner's name, photos, CV or links.",
+      "Fixed the hero \"View work\" button pointing to a page that does not exist.",
+      "Each portfolio's admin panel now lives at its owner's own address (/username/admin). Other accounts cannot open it, and old /admin links forward to your own panel.",
+      "Forgot your password? Request a one-time code by email to set a new one. Changing your password or email from the Account page also needs a code sent to your inbox, and other devices are signed out after a password change.",
+      "You can now permanently delete your own account from the Account page. It removes your portfolio, everything you added and your uploaded files, and asks you to type your username and enter your password first.",
+      "Accounts created before consent was recorded, or when the Terms or Privacy notice change, are asked to review and accept them before using the admin panel. Until then only accepting, deleting the account, contacting the administrator and signing out are available.",
+    ],
+  },
+];
+
+const VERSION_RE = /^v\d+(\.\d+)*$/;
+
+export function isVersionTag(value: string): boolean {
+  return VERSION_RE.test(value);
+}
+
+export function getRelease(version: string): Release | undefined {
+  return RELEASES.find((r) => r.version === version);
+}
+
+/** "v1.0 - 20 December 2026" */
+export function releaseHeading(r: Release): string {
+  const [y, m, d] = r.date.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return `${r.version} - ${date}`;
+}

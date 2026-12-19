@@ -339,6 +339,24 @@ describe("POST /api/contact — recipient resolution", () => {
     expect(getProfileByUsername).not.toHaveBeenCalled();
   });
 
+  it("prefixes the subject with the topic label on the platform form", async () => {
+    const res = await POST(makeRequest(body({ topic: "report-data" })));
+    expect(res.status).toBe(200);
+    expect(mockSend.mock.calls[0][0].subject).toContain("[Report incorrect data] Hello");
+  });
+
+  it("rejects a topic outside the allow-list with 422 and sends nothing", async () => {
+    const res = await POST(makeRequest(body({ topic: "free-text-injection" })));
+    expect(res.status).toBe(422);
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it("ignores a topic on a tenant message", async () => {
+    const res = await POST(makeRequest(body({ username: "alice", topic: "privacy-request" })));
+    expect(res.status).toBe(200);
+    expect(mockSend.mock.calls[0][0].subject).not.toContain("Privacy request");
+  });
+
   it("routes a tenant message to that tenant's verified auth email", async () => {
     const res = await POST(makeRequest(body({ username: "alice" })));
     expect(res.status).toBe(200);

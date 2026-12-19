@@ -11,16 +11,16 @@ export const metadata: Metadata = {
 
 export default function RegisterPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-16">
+    <div className="flex flex-1 items-center justify-center px-4 py-8 sm:py-16">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <h1 className="font-display text-2xl font-semibold tracking-tight">
             Create your portfolio
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-500 dark:text-ink-300">
-            Pick a username, and your portfolio lives at that address. New
-            portfolios are reviewed before they go public — you can start
-            building straight away.
+            Pick a username, and your portfolio lives at that address. It is
+            live as soon as you sign up, and you can start building straight
+            away.
           </p>
         </div>
 

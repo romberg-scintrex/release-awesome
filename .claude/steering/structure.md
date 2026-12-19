@@ -45,7 +45,9 @@ next-0000/
     │   ├── page.tsx            → home; ISR 60
     │   ├── globals.css         → 629 lines: @config, CSS vars, components, utilities
     │   ├── about/              → ScrollyTelling + Timeline; ISR 60
-    │   ├── contact/            → ContactLayout
+    │   ├── contact/            → platform contact form (administrator); force-dynamic
+    │   ├── terms/, privacy/    → legal pages (draft until LEGAL_REVIEWED)
+    │   ├── releases/           → page.tsx (list) + tag/[version]/page.tsx
     │   ├── blog/               → page.tsx + [slug]/page.tsx — both notFound() stubs
     │   ├── admin/
     │   │   ├── layout.tsx      → auth gate + SetupNotice + sidebar
@@ -71,7 +73,8 @@ next-0000/
     │   │                         ScrollyTelling, Timeline, SectionHeading,
     │   │                         SliderDesktop, SliderMobile, MediaUpload,
     │   │                         ReorderableList, ToolForm, ToolRowActions
-    │   └── Layouts/            → 13 shells: SiteFrame, Navbar, Footer,
+    │   └── Layouts/            → 15 shells: SiteFrame, Navbar, Footer, PlatformFooter,
+    │                             PlatformPage (+DraftNotice),
     │                             HeroSection, MarqueeTech, Testimonials,
     │                             WritingSliderSection, Contact, AdminNavbar,
     │                             AdminTestimonials/{Save,RowWithActions},
@@ -90,6 +93,12 @@ next-0000/
     │   ├── turnstile.ts        → server-side CAPTCHA verification
     │   ├── safe-redirect.ts    → open-redirect guard for ?redirect=
     │   ├── routes.ts           → ROOT_STATIC_SEGMENTS; tested against reserved_usernames
+    │   │                         (the test reads EVERY migration, so a new root route
+    │   │                         needs a migration that reserves its name)
+    │   ├── contact-topics.ts   → allow-list for the /contact topic select; used client + server
+    │   ├── platform.ts         → PLATFORM_FOOTER_LINKS + copyright; the only footer content
+    │   ├── legal.ts            → LEGAL_REVIEWED, CONSENT_VERSION, LEGAL_UPDATED
+    │   ├── releases.ts         → release log: production-live changes only, newest first
     │   ├── admin/              → queries.ts ("use server"), types.ts, upload.ts
     │   ├── supabase/           → client.ts, server.ts, middleware.ts, config.ts
     │   ├── tools/registry.ts   → 11 TOOL_COMPONENTS; renderer missing
@@ -106,9 +115,9 @@ next-0000/
 | I am adding… | Put it in | Also do |
 |--------------|-----------|---------|
 | A public page | `src/app/<route>/page.tsx` | `export const revalidate = 60`; fetch in the page, pass props down |
-| An admin page | `src/app/admin/<route>/page.tsx` | `export const dynamic = "force-dynamic"`; add the link to `AdminNavbar` |
+| An admin page | `src/app/(portfolio)/[username]/admin/<route>/page.tsx` | `export const dynamic = "force-dynamic"`; add the link to `AdminNavbar` |
 | An API endpoint | `src/app/api/<name>/route.ts` | Return `{ ok, error? }` with a real status code |
-| A mutation | `src/app/admin/<route>/action.ts` or `src/lib/admin/queries.ts` | `"use server"`, `requireAdmin()` first, `revalidatePath()` after |
+| A mutation | `src/app/admin/action.ts` or `src/lib/admin/queries.ts` | `"use server"`, `requireAdmin()` first, `revalidatePath()` after |
 | A public read | `src/lib/queries.ts` | `*Row` + `map*Row()` + `cache()` + `try`/`catch` fallback |
 | A domain type | `src/lib/types.ts` | No optional fields; the mapper supplies defaults |
 | An admin input type | `src/lib/admin/types.ts` | Mirror the domain type, drop `id` |

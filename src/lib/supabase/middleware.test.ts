@@ -97,6 +97,32 @@ describe("updateSession", () => {
     expect(res.headers.get("location")).toBeNull();
   });
 
+  describe("the per-username CMS (/:username/admin)", () => {
+    it.each(["/alice/admin", "/alice/admin/projects", "/alice/admin/projects/new"])(
+      "sends an anonymous %s to /login, remembering the path",
+      async (path) => {
+        const res = await updateSession(req(path));
+        expect(res.status).toBe(307);
+        const loc = new URL(res.headers.get("location")!);
+        expect(loc.pathname).toBe("/login");
+        expect(loc.searchParams.get("redirect")).toBe(path);
+      },
+    );
+
+    it("lets a signed-in user through; WHICH panel is the layout's decision, not the proxy's", async () => {
+      signedIn();
+      const res = await updateSession(req("/someone-else/admin"));
+      expect(res.headers.get("location")).toBeNull();
+    });
+
+    it("does not gate a tenant's public pages", async () => {
+      for (const p of ["/alice", "/alice/about", "/alice/blog/post", "/alice/administrator"]) {
+        const res = await updateSession(req(p));
+        expect(res.headers.get("location")).toBeNull();
+      }
+    });
+  });
+
   it("lets a signed-in user into the CMS", async () => {
     signedIn();
     const res = await updateSession(req("/admin/tools"));

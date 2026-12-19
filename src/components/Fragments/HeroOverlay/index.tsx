@@ -2,43 +2,27 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import { ArrowDown, ArrowUpRight, Download } from "lucide-react";
-import {
-  GithubIcon,
-  LinkedinIcon,
-  FacebookIcon,
-  InstagramIcon,
-} from "@/components/Elements/Icons";
+import { SOCIAL_ICONS } from "@/components/Elements/Icons";
 import { Button } from "@/components/Elements/Button";
 import { scrollWindowTo } from "@/components/Elements/ScrollSmooth";
-import { useSettings } from "@/components/Elements/Providers/SettingsProvider";
-import { ROLES } from "@/lib/utils";
+import { RoleTicker } from "@/components/Fragments/RoleTicker";
+import { heroCv, heroRoles, heroSocials } from "@/lib/hero";
 import type { Profile } from "@/lib/types";
 
 interface HeroOverlayProps {
-  profile?: Profile;
+  profile: Profile;
 }
 
 export function HeroOverlay({ profile }: HeroOverlayProps) {
   const prefersReducedMotion = useReducedMotion();
-  const settings = useSettings();
 
-  // Memakai data profile tenant jika dikirim, fallback ke global settings
-  const githubURL = profile?.social?.github ?? settings.social.github;
-  const linkedinURL = profile?.social?.linkedin ?? settings.social.linkedin;
-  const facebookURL = profile?.social?.facebook ?? settings.social.facebook;
-  const instagramURL = profile?.social?.instagram ?? settings.social.instagram;
-  const fullName = profile?.name ?? settings.name;
-  const university = profile?.university ?? settings.university;
-  const cvURL = profile?.cvURL ?? settings.cvURL ?? "/cv.pdf";
-
-  const SOCIALS = [
-    { href: githubURL, label: "GitHub", Icon: GithubIcon },
-    { href: linkedinURL, label: "LinkedIn", Icon: LinkedinIcon },
-    { href: facebookURL, label: "Facebook", Icon: FacebookIcon },
-    { href: instagramURL, label: "Instagram", Icon: InstagramIcon },
-  ];
+  // The tenant's own data only; a missing value renders nothing, never the owner's.
+  const fullName = profile.name || profile.username;
+  const university = profile.university;
+  const roles = heroRoles(profile);
+  const cvURL = heroCv(profile);
+  const SOCIALS = heroSocials(profile).map((s) => ({ ...s, Icon: SOCIAL_ICONS[s.key] }));
 
   // Split nama: kata pertama firstName, sisanya lastName dengan efek underline gradien
   const nameWords = fullName.trim().split(/\s+/);
@@ -146,11 +130,15 @@ export function HeroOverlay({ profile }: HeroOverlayProps) {
               </span>
             </h1>
             <div className="mt-1 flex items-baseline gap-2 truncate">
-              <RoleTypewriter />
-              <span aria-hidden className="hidden sm:inline-block text-[rgb(var(--muted))]">·</span>
-              <span className="hidden sm:inline-block truncate text-sm text-[rgb(var(--muted))]">
-                {university}
-              </span>
+              <RoleTicker roles={roles} />
+              {university && (
+                <>
+                  <span aria-hidden className="hidden sm:inline-block text-[rgb(var(--muted))]">·</span>
+                  <span className="hidden sm:inline-block truncate text-sm text-[rgb(var(--muted))]">
+                    {university}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -162,7 +150,7 @@ export function HeroOverlay({ profile }: HeroOverlayProps) {
                   key={label}
                   href={href}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener"
                   aria-label={label}
                   className="transition-colors hover:text-[rgb(var(--fg))]"
                 >
@@ -171,58 +159,27 @@ export function HeroOverlay({ profile }: HeroOverlayProps) {
               ))}
             </div>
             <span aria-hidden className="mr-1 hidden h-5 w-px bg-black/10 dark:bg-white/10 sm:block" />
-            <Link href="/projects" className="flex-1 sm:flex-initial">
+            <Link href={`/${profile.username}/tools`} className="flex-1 sm:flex-initial">
               <Button variant="primary" size="sm" data-cursor="view" className="btn-sheen w-full sm:w-auto">
                 View work
                 <ArrowUpRight size={15} />
               </Button>
             </Link>
-            <a href={cvURL} download data-track="cv" className="flex-1 sm:flex-initial">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full sm:w-auto text-[rgb(var(--fg))]"
-              >
-                <Download size={14} />
-                Resume
-              </Button>
-            </a>
+            {cvURL && (
+              <a href={cvURL} download data-track="cv" className="flex-1 sm:flex-initial">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full sm:w-auto text-[rgb(var(--fg))]"
+                >
+                  <Download size={14} />
+                  Resume
+                </Button>
+              </a>
+            )}
           </div>
         </motion.div>
       </div>
     </div>
-  );
-}
-
-function RoleTypewriter() {
-  return (
-    <span
-      className="relative inline-flex h-6 overflow-hidden align-baseline"
-      aria-label={ROLES.join(", ")}
-    >
-      <span
-        aria-hidden
-        className="role-roll flex flex-col"
-        style={
-          {
-            "--role-rh": "24px",
-            "--role-dur": `${ROLES.length * 2.5}s`,
-          } as CSSProperties
-        }
-      >
-        {ROLES.map((role, idx) => (
-          <span
-            key={`${role}-${idx}`}
-            className="block h-6 whitespace-nowrap text-sm font-semibold leading-6 text-gradient sm:text-base"
-          >
-            {role}
-          </span>
-        ))}
-        {/* Item duplikat di akhir untuk animasi seamless wrap */}
-        <span className="block h-6 whitespace-nowrap text-sm font-semibold leading-6 text-gradient sm:text-base">
-          {ROLES[0]}
-        </span>
-      </span>
-    </span>
   );
 }

@@ -9,6 +9,162 @@ by reading the tree and running the full gate.
 
 ---
 
+## Updates since this baseline (branches `0012`, `0013`)
+
+Dated 2026-12-20. The sections below still describe the 2026-11-01 baseline;
+read this block first for what has moved.
+
+| Branch | Delivered | Where it stands |
+|--------|-----------|-----------------|
+| `0012` security-lockdown | Migration `0007_security_lockdown.sql`: every INSERT/UPDATE/DELETE/ALL policy and the client write grants on `site_settings` and `posts` removed; `posts_select` narrowed to `published = true`; trigger `profiles_protect_columns` blocks `authenticated`/`anon` from changing `profiles.id`, `username`, `status` (error `PROFILE_COLUMN_PROTECTED: <col>`, errcode `42501`). SQL test: `supabase/tests/0007_security_lockdown.test.sql`. | **Applied to production** and verified (policies = two SELECTs; trigger enabled). Merged to `development` (PR #58). |
+| `0013` legal-pages-contact | Platform pages `/terms`, `/privacy`, `/contact` with their own shell (`PlatformPage`) and `PlatformFooter`; `SiteFrame` renders them bare. `/contact` is now the **administrator** form (topic select, allow-list in `lib/contact-topics.ts`, re-validated in `/api/contact`) and shows "unavailable" when `CONTACT_TO_EMAIL`/`CONTACT_FROM_EMAIL`/`RESEND_API_KEY` is unset. `/releases` and `/releases/tag/:version` ([ADR-026](decisions.md)); migration `0008_reserve_releases.sql`. | In the working tree, not yet merged. **`0008` is not applied to production** - run its precheck first. |
+
+Branch `0014` (instant-signup-consent) adds, in the working tree and **not applied to
+production**:
+
+- Migration **`0009_instant_access.sql`** (renumbered: `0007` lockdown, `0008`
+  reserve `releases`). `status` becomes `approved | suspended` with default `approved`
+  (`pending`→`approved`, `rejected`→`suspended`); `profiles.consented_at` and
+  `consent_version`; `handle_new_user()` raises `CONSENT_REQUIRED` unless the signup
+  metadata has `consent = "true"` and a `YYYY-MM-DD` version, and inserts live
+  profiles with the consent record; `profiles_protect_columns()` also protects the
+  two consent columns. SQL test `supabase/tests/0009_instant_access.test.sql`.
+- `/api/register` requires `consent === true` (the version is the server's,
+  `CONSENT_VERSION` in `lib/legal.ts`) and returns the `username` the trigger wrote;
+  `RegisterForm` has a `ConsentCheckbox` and a disabled submit until ticked.
+- `PendingNotice` is replaced by `SuspendedNotice` (shown only when suspended); the
+  "reviewed by a person" copy is gone from `/register` and the platform home.
+- `ProfileStatus` is `"approved" | "suspended"` and `toProfileStatus` fails closed to
+  `suspended`.
+- Not done here, by design: moving the CMS to `/:username/admin` (0016 - after
+  registration the form still goes to `/admin`), re-consent for existing accounts
+  (0019; existing rows keep `consented_at` NULL), account deletion (0018).
+- **Before applying `0009` to production:** run its precheck (it makes every still-
+  `pending` profile live at once), apply on a Supabase branch first, and note that a
+  user created without consent metadata - including from the dashboard - is refused.
+  *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
+
+Branch `0019` (reconsent-gate) - in the working tree, **no migration**. Accounts whose
+`consent_version` is NULL (everything registered before `0009`, including the
+operator's own) or differs from `CONSENT_VERSION` see only a blocking prompt in
+`/:username/admin` (ADR-022, requirement 8.8):
+
+- `needsConsent` (`lib/consent.ts`); the admin layout renders `ConsentGate` *instead of*
+  the panel, so pages are never mounted. Offered: accept, `/terms`, `/privacy`,
+  `/contact`, Delete account, Sign out.
+- `acceptConsent(true)` writes `consented_at` / `consent_version` with the **service
+  role** (the columns are trigger-protected from tenants); the version is the server's.
+- **Scope of the gate: the UI.** Server Actions and RLS are not consent-gated, so a
+  determined user can still call a mutation directly. That is a deliberate limit, not
+  an oversight; making mutations refuse would add a profile read to every action.
+- Needs `SUPABASE_SERVICE_ROLE_KEY` on the deployment; without it the prompt reports
+  that consent can't be recorded and the account stays gated.
+- **On deploy, every existing account is gated once**, including yours.
+- Bumping `CONSENT_VERSION` re-gates everyone: change it only when the text changes.
+
+Branch `0018` (account-deletion) - in the working tree, **no migration**. First code
+that destroys user data (ADR-023):
+
+- `deleteOwnAccount({confirmUsername, password})` takes no account id: session user ->
+  username match -> fresh-client password check -> purge `{uid}/**` from the media bucket
+  -> `auth.admin.deleteUser` (FKs cascade) -> sign out + revalidate. Storage first, so a
+  failure leaves a retryable account, not ownerless public files.
+- Danger zone with the confirmation dialog on `/:username/admin/account`; absent
+  `SUPABASE_SERVICE_ROLE_KEY` -> a pointer to `/contact`, never a weaker delete.
+- **Never run against production.** Unit tests use injected deps and a fake bucket; the
+  cascade is tested in PGlite. The real flow (task 10.8) needs a Supabase **branch**.
+- Spec: `.claude/specs/account-deletion/tasks.md`.
+
+Branch `0017` (account-recovery) - in the working tree, **no migration**; needs
+Supabase **project settings** (ADR-027, `supabase/email-templates/README.md`):
+
+- `/login/recover` (email -> OTP -> new password), `POST /api/auth/recover`, and
+  `/:username/admin/account` (change password with a reauthentication code, change
+  email with code(s)). Templates are code-only, in `supabase/email-templates/`.
+- The OTP guarantees hold only with *Secure password change* and *Secure email change*
+  ON in the dashboard. Not verifiable from the repo; **untested against real Auth**
+  (needs a Supabase branch, not production).
+- Spec: `.claude/specs/account-recovery/`.
+
+Branch `0016` (admin-under-username) - in the working tree, **no migration, no production
+step**. The CMS moves from `/admin/*` to `/:username/admin/*` (ADR-021):
+
+- Files: `src/app/(portfolio)/[username]/admin/**`. The tenant public pages moved into the
+  route group `[username]/(site)/` (URLs unchanged; `routeKind`/`footerKind` unchanged).
+- Guard: `lib/admin/guard.ts` `decideAdminAccess(urlUsername, own)`; the admin layout
+  redirects a signed-in user whose URL username differs (case, unknown name included) to
+  their own panel, and a signed-out visitor to `/login`. Data stays session-scoped; no
+  query or action takes a username (`lib/admin/paths.test.ts` P7).
+- `/admin` and `/admin/<anything>` remain as redirect stubs to the caller's own panel;
+  `.`/`..` segments are dropped. `/admin/login` still redirects to `/login`.
+- Links are built with `adminPath(username, sub)`; a test forbids hand-written
+  `/admin/<x>` literals in CMS files. Forms take a required `username` prop.
+- Known gaps: dashboard stats are still hard-coded (0021); no integration test of two
+  real users (needs a Supabase branch); no browser check of the signed-in flow yet.
+
+Branch `0015` (tenant-scoped-chrome) - in the working tree, **no migration, no production
+step**. It removes the platform owner's identity from everything a tenant portfolio
+renders (G24, G25, G26):
+
+- Hero (`HeroSection`, `MaskReveal`, `HeroMobile`, `HeroOverlay`) takes a **required**
+  `Profile`. Name, roles (split from `profile.role`), marquee lines, socials and CV are
+  the tenant's, validated by `lib/safe-url.ts`; an unset value renders nothing. The
+  owner's `/images/p2,p3` fallbacks, `/cv.pdf` default and the `ROLES`/`TEXT_LINE1/2`
+  constants are deleted. With no hero images the desktop hero is a plain stage under
+  the name instead of the WebGL scene (`hasWebGlHero`).
+- `CommandPalette` is props-driven (`username`, `contact`) and reads no global state.
+  The tenant layout renders it with that tenant's `paletteContact(profile)`;
+  `SiteFrame` renders the platform one only on platform and legacy pages.
+- The tenant home's writing section is the tenant's own published posts
+  (`blogsToSlides`) and is omitted when there are none; `defaultSlides` is no longer
+  imported. Hero image preloads exist only when the tenant has both layers.
+- `SettingsProvider`/`useSettings` are deleted. The root layout still calls
+  `getSettings()` solely to feed the legacy `/about` and `/blog` footer.
+- "View work" linked to `/projects` (a root path that is not a route, so it 404'd as a
+  tenant); it now goes to `/:username/tools`.
+- Guard: `src/__tests__/tenant-isolation.test.ts` fails if any tenant-surface file
+  references the owner's settings, constants, seed data, photographs, CV or handle.
+- **Still the owner's, on purpose, for later:** tenant `generateMetadata` falls back to
+  `SITE.description` and sets `siteName: SITE.name`, and there is no per-tenant
+  `opengraph-image` - that is `0020`. The tenant Navbar still derives links from the
+  path. The CMS is still at `/admin` (`0016`).
+
+New gaps and status changes:
+
+- **G56 — ✅ FIXED 2026-12-20.** Legacy `site_settings`/`posts` were writable by
+  any authenticated user (a tenant could deface the owner's site). Closed by `0007`.
+- **G37 — ✅ FIXED 2026-12-20.** A tenant could update their own `status` and
+  `username` via the anon key. Closed by the `0007` trigger. The operator can
+  still change `status` (service role / SQL editor).
+- **G57 — OPEN. `0005` fails on the `tools` upgrade path.** The index near line
+  346 references `tools.user_id` before line ~384 adds the column, so replaying
+  the migrations on a fresh or throwaway project errors with
+  `column "user_id" does not exist`. Production is unaffected (already applied),
+  and `0005` must **not** be edited in place. Fix by a corrective migration or by
+  reordering in a branch-only baseline; until then, test environments cannot be
+  built by replaying `0001`-`0007`.
+- **Legal text is a draft.** `/terms` and `/privacy` carry a visible draft notice
+  while `LEGAL_REVIEWED = false` in `src/lib/legal.ts`. The repo asserts no legal
+  compliance. They describe only what exists today: no deletion or password-reset
+  promise until those ship. `CONSENT_VERSION` is defined for the consent branch.
+- **Footers: separated.** `PlatformFooter` reads one config
+  (`src/lib/platform.ts`) and is rendered by `PlatformShell` on every platform
+  route; `TenantFooter` is built from the tenant's `Profile` only (empty field =
+  nothing, links validated) and mounted in the tenant layout; the owner `Footer`
+  survives only on legacy `/about` and `/blog`. `routeKind`/`footerKind` in
+  `lib/routes.ts` decide. The tenant navbar, palette and hero still use owner
+  data (G24/G25) - that is `0015`. See
+  [`specs/footer-separation`](../specs/footer-separation/tasks.md).
+- **Migration numbering:** `0007` and `0008` are taken. Any plan that said `0007`
+  or `0008` for instant-access / job-recommendations now means `0009` / `0010`.
+- Lint is now **13 warnings** (not 8), unchanged by `0013`; all pre-existing.
+
+Route inventory delta: `/contact` is now dynamic (`ƒ`) and platform-owned;
+added static `/terms`, `/privacy`, `/releases`, and `/releases/tag/[version]`
+(SSG from the release log, unknown tags 404).
+
+---
+
 ## Build health
 
 **Green as of 2026-11-01**, on `development` @ `efa8456`, after `npm install`

@@ -38,7 +38,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-16">
+    <div className="flex flex-1 items-center justify-center px-4 py-8 sm:py-16">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <h1 className="font-display text-2xl font-semibold tracking-tight">Sign in</h1>
@@ -77,6 +77,15 @@ export default function LoginPage() {
               className={inputClasses(null)}
             />
           </Field>
+
+          <p className="text-right text-sm">
+            <Link
+              href="/login/recover"
+              className="text-ink-400 underline-offset-4 hover:text-[rgb(var(--fg))] hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </p>
 
           {error && (
             <p

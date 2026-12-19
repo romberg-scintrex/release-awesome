@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, AtSign, PenLine, ShieldCheck } from "lucide-react";
 import type { Profile } from "@/lib/types";
+import { DeletedNotice } from "@/components/Fragments/DeletedNotice";
 
 /**
  * The platform homepage.
@@ -18,6 +19,7 @@ export function PlatformHome({ showcase }: Readonly<{ showcase: Profile[] }>) {
     <>
       <section className="relative px-4 pt-28 pb-20 sm:pt-36">
         <div className="container max-w-3xl text-center">
+          <DeletedNotice />
           <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[rgb(var(--border))] px-3 py-1 text-xs font-medium text-[rgb(var(--muted))]">
             <AtSign size={13} />
             Your work, at your own address
@@ -72,8 +74,8 @@ export function PlatformHome({ showcase }: Readonly<{ showcase: Profile[] }>) {
               },
               {
                 Icon: ShieldCheck,
-                title: "Go live once reviewed",
-                body: "Every new portfolio is checked by a person before it is public.",
+                title: "Live from the first minute",
+                body: "Your portfolio is public at your address as soon as you sign up.",
               },
             ].map(({ Icon, title, body }, i) => (
               <li key={title}>

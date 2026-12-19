@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import type { ToolInput, SettingsInput, ProjectInput, BlogInput } from "@/lib/admin/types";
 import { getOwnProfile, getBlogById } from "@/lib/admin/queries";
 import { resolvePublishedAt } from "@/lib/admin/publish";
+import { adminPath } from "@/lib/admin/paths";
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
@@ -32,12 +33,22 @@ async function requireAdmin() {
   return { supabase, user };
 }
 
-function revalidatePublic() {
+/**
+ * Revalidates the signed-in tenant's own admin page for `sub`. The path is built
+ * from the session's own username (never from the request), so an action can
+ * only ever refresh the caller's panel.
+ */
+async function revalidateOwnAdmin(sub: string): Promise<void> {
+  const own = await getOwnProfile();
+  if (own?.username) revalidatePath(adminPath(own.username, sub));
+}
+
+async function revalidatePublic() {
   revalidatePath("/");
   revalidatePath("/projects");
   // Bust every cached project detail page (covers delete/unpublish/slug change).
   revalidatePath("/projects/[slug]", "page");
-  revalidatePath("/admin/projects");
+  await revalidateOwnAdmin("/projects");
 }
 
 // ── Reordering (sets sort_order to match a dragged/swapped display order) ──────
@@ -94,17 +105,17 @@ export async function reorderEntities(
   const failed = results.find((r) => r.error);
   if (failed?.error) return { ok: false, error: failed.error.message };
 
-  if (kind === "projects") revalidatePublic();
-  else if (kind === "posts") revalidatePosts();
-  else revalidateTools();
+  if (kind === "projects") await revalidatePublic();
+  else if (kind === "posts") await revalidatePosts();
+  else await revalidateTools();
   return { ok: true };
 }
 
-function revalidatePosts() {
+async function revalidatePosts() {
   revalidatePath("/");
   revalidatePath("/blog");
   revalidatePath("/blog/[slug]", "page");
-  revalidatePath("/admin/blog");
+  await revalidateOwnAdmin("/blog");
 }
 
 
@@ -143,7 +154,7 @@ export async function createTool(input: ToolInput): Promise<ActionResult> {
   if (!user) return { ok: false, error: NOT_AUTHORIZED };
   const { error } = await supabase.from("tools").insert(toolToRow(input, user.id));
   if (error) return { ok: false, error: error.message };
-  revalidateTools();
+  await revalidateTools();
   return { ok: true };
 }
 
@@ -156,7 +167,7 @@ export async function updateTool(id: string, input: ToolInput): Promise<ActionRe
     .eq("id", id)
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidateTools();
+  await revalidateTools();
   revalidatePath(`/tools/${input.slug}`);
   return { ok: true };
 }
@@ -173,7 +184,7 @@ export async function deleteTool(id: string): Promise<ActionResult> {
     console.error("[deleteTool]", error.message);
     return { ok: false, error: error.message };
   }
-  revalidateTools();
+  await revalidateTools();
   return { ok: true };
 }
 
@@ -189,15 +200,15 @@ export async function setToolPublished(id: string, published: boolean): Promise<
     console.error("[setToolPublished]", error.message);
     return { ok: false, error: error.message };
   }
-  revalidateTools();
+  await revalidateTools();
   return { ok: true };
 }
 
-function revalidateTools() {
+async function revalidateTools() {
   revalidatePath("/");
   revalidatePath("/tools");
   revalidatePath("/tools/[slug]", "page");
-  revalidatePath("/admin/tools");
+  await revalidateOwnAdmin("/tools");
 }
 
 
@@ -257,7 +268,7 @@ export async function updateSettings(input: SettingsInput): Promise<ActionResult
       revalidatePath(`/${own.username}${path}`);
     }
   }
-  revalidatePath("/admin/settings");
+  await revalidateOwnAdmin("/settings");
   return { ok: true };
 }
 
@@ -295,7 +306,7 @@ export async function createProject(input: ProjectInput): Promise<ActionResult> 
   if (!user) return { ok: false, error: NOT_AUTHORIZED };
   const { error } = await supabase.from("projects").insert(projectToRow(input, user.id));
   if (error) return { ok: false, error: slugConflict(error, input.slug) };
-  revalidatePublic();
+  await revalidatePublic();
   return { ok: true };
 }
 
@@ -308,7 +319,7 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Ac
     .eq("id", id)
     .eq("user_id", user.id);
   if (error) return { ok: false, error: slugConflict(error, input.slug) };
-  revalidatePublic();
+  await revalidatePublic();
   return { ok: true };
 }
 
@@ -321,7 +332,7 @@ export async function deleteProject(id: string): Promise<ActionResult> {
     .eq("id", id)
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePublic();
+  await revalidatePublic();
   return { ok: true };
 }
 
@@ -337,7 +348,7 @@ export async function setProjectPublished(
     .eq("id", id)
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePublic();
+  await revalidatePublic();
   return { ok: true };
 }
 
@@ -354,8 +365,8 @@ async function revalidateBlogs(): Promise<void> {
   if (own?.username) {
     revalidatePath(`/${own.username}/blog`);
     revalidatePath(`/${own.username}/blog/[slug]`, "page");
+    revalidatePath(adminPath(own.username, "/blog"));
   }
-  revalidatePath("/admin/blog");
 }
 
 

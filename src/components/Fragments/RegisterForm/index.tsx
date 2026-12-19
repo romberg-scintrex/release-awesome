@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Loader2, UserPlus, MailCheck } from "lucide-react";
 import { Field } from "@/components/Elements/Field";
 import { Turnstile } from "@/components/Elements/Turnstile";
+import { ConsentCheckbox } from "@/components/Fragments/ConsentCheckbox";
+import { adminPath } from "@/lib/admin/paths";
 import { cn, inputClasses } from "@/lib/utils";
 import {
   USERNAME_MIN,
@@ -25,6 +27,7 @@ export function RegisterForm() {
   const [password, setPassword] = useState("");
   const [company, setCompany] = useState(""); // honeypot
   const [token, setToken] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
 
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -41,6 +44,13 @@ export function RegisterForm() {
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    // The button is disabled until ticked, but Enter in a field and scripted
+    // submits do not go through the button. The route and the database refuse an
+    // unticked signup too; this only makes the refusal immediate and readable.
+    if (!consent) {
+      setError("Please accept the Terms and Privacy notice to create an account.");
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -52,6 +62,7 @@ export function RegisterForm() {
           email,
           password,
           company,
+          consent,
           turnstileToken: token ?? "",
         }),
       });
@@ -59,6 +70,7 @@ export function RegisterForm() {
         ok: boolean;
         error?: string;
         confirmEmail?: boolean;
+        username?: string;
       };
 
       if (!data.ok) {
@@ -73,7 +85,10 @@ export function RegisterForm() {
         return;
       }
 
-      router.push("/admin");
+      // Straight into the new tenant's own panel. `data.username` is what the
+      // server read back from the row the trigger wrote; /admin is the fallback
+      // entry, which redirects a signed-in user to their own panel anyway.
+      router.push(data.username ? adminPath(data.username) : "/admin");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -178,6 +193,8 @@ export function RegisterForm() {
         />
       </div>
 
+      <ConsentCheckbox checked={consent} onChange={setConsent} />
+
       {SITE_KEY && <Turnstile siteKey={SITE_KEY} onToken={setToken} />}
 
       {error && (
@@ -188,7 +205,7 @@ export function RegisterForm() {
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || !consent}
         className={cn(
           "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl",
           "bg-ink-950 text-sm font-medium text-white transition-colors",
