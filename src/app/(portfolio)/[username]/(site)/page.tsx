@@ -15,7 +15,7 @@ import { blogsToSlides, hasWebGlHero } from "@/lib/hero";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { 
   getProfileByUsername, 
-  getToolsByUsername, 
+  getStackByUsername, 
   getTestimonialsByUsername,
   getBlogsByUsername,
 } from "@/lib/queries-by-user";
@@ -56,7 +56,7 @@ export default async function TenantHomePage({
   // Fetch data spesifik tenant secara paralel
   const [profile, tools, testimonials, blogs] = await Promise.all([
     getProfileByUsername(username),
-    getToolsByUsername(username),
+    getStackByUsername(username),
     getTestimonialsByUsername(username),
     getBlogsByUsername(username),
   ]);

@@ -66,7 +66,7 @@ export default async function AdminTools({
                   </span>
                 </div>
                 <div className="mt-0.5 truncate text-xs text-ink-400">
-                  /{t.slug} · {t.category} · {t.kind === "embedded" ? t.componentKey ?? "embedded" : "external link"}
+                  /{t.slug} · {t.category} · {t.surface === "stack" ? "tech stack" : t.kind === "embedded" ? t.componentKey ?? "embedded" : "external link"}
                 </div>
               </div>
 

@@ -9,12 +9,11 @@ import { mapBlogPostRow, type BlogPostRow } from "@/lib/queries-by-user";
 import {
   mapProjectRow,
   mapTestimonialRow,
-  mapPostRow,
   mapToolRow,
   mapAboutSceneRow,
   type AboutSceneRow,
 } from "@/lib/queries"
-import type { Project, Testimonial, SiteSettings, Post, Tool, ProfileStatus, BlogPost, AboutScene } from "@/lib/types";
+import type { Project, Testimonial, SiteSettings, Tool, ProfileStatus, BlogPost, AboutScene } from "@/lib/types";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -285,27 +284,6 @@ export async function getSettingsForAdmin(): Promise<SiteSettings> {
   } catch {
     return BLANK_SETTINGS;
   }
-}
-
-export async function getListPosts(): Promise<Post[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("posts")
-    .select("*")
-    .order("sort_order", { ascending: true })
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
-  return (data ?? []).map(mapPostRow);
-}
-
-export async function getPostById(id: string): Promise<Post | null> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("posts")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
-  return data ? mapPostRow(data) : null;
 }
 
 export async function getListTools(): Promise<Tool[]> {

@@ -5,84 +5,6 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { Tool } from "@/lib/types";
 
-const techMarquee = [
-  {
-    image: "https://cdn.simpleicons.org/go/000000",
-    description: "Go",
-    detail: "Enterprise-grade backend language used for scalable services.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/typescript/000000",
-    description: "TypeScript",
-    detail: "Typed JavaScript that improves large application maintainability.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/javascript/000000",
-    description: "JavaScript",
-    detail: "Core language for the web, tooling, and interactive experiences.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/nodedotjs/000000",
-    description: "Node.js",
-    detail: "JavaScript runtime for fast server-side and tooling workflows.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/react/000000",
-    description: "React",
-    detail: "Frontend library for building interactive UI components.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/nextdotjs/000000",
-    description: "Next.js",
-    detail: "React framework for routing, rendering, and full-stack delivery.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/postgresql/000000",
-    description: "PostgreSQL",
-    detail: "Powerful relational database with reliable ACID semantics.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/mongodb/000000",
-    description: "MongoDB",
-    detail: "Document database built for flexible, scalable data models.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/redis/000000",
-    description: "Redis",
-    detail: "In-memory store for cache, session, and pub/sub patterns.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/docker/000000",
-    description: "Docker",
-    detail: "Container platform for portable application packaging.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/kubernetes/000000",
-    description: "Kubernetes",
-    detail: "Orchestration system for managing container workloads.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/googlecloud/000000",
-    description: "Google Cloud Platform",
-    detail: "Cloud platform for infrastructure, storage, and managed services.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/apachekafka/000000",
-    description: "Kafka",
-    detail: "Distributed event streaming backbone for real-time systems.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/git/000000",
-    description: "Git",
-    detail: "Version control system for change tracking and collaboration.",
-  },
-  {
-    image: "https://cdn.simpleicons.org/githubactions/000000",
-    description: "CI / CD",
-    detail: "Automated delivery pipeline for continuous integration and deployment.",
-  },
-];
-
 interface MarqueeTechClientProps {
   tools: Tool[];
 }
@@ -128,7 +50,7 @@ export function MarqueeTech({ tools }: MarqueeTechClientProps) {
   return (
     <section className="relative overflow-hidden border-y border-black/10 py-12 dark:border-white/10">
 
-      <ul className="sr-only" aria-label="Tech stack yang saya gunakan sehari-hari">
+      <ul className="sr-only" aria-label="Tech stack">
         {tools.map((tech) => (
           <li key={tech.id || tech.name}>
             <strong>{tech.name}</strong>: {tech.tagline || tech.description}

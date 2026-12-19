@@ -12,7 +12,7 @@ export default function NotFound() {
   const isAdmin = routeKind(pathname ?? "/") === "cms";
   // A tenant path that 404s never reaches the tenant layout, so nothing there
   // renders a footer; SiteFrame leaves tenant paths to that layout. Platform
-  // pages get theirs from PlatformShell, the legacy pages from the old Footer.
+  // pages get theirs from PlatformShell.
   const needsFooter = routeKind(pathname ?? "/") === "tenant";
 
   // /admin is the entry that sends a signed-in user to their own panel.

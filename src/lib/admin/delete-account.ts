@@ -28,7 +28,7 @@ export interface DeleteAccountDeps {
   /** Ends the session and revalidates `/{username}` and `/`. Must not throw. */
   afterDelete: (username: string) => Promise<void>;
   /** True when this user has made too many attempts. */
-  rateLimited: (userId: string) => boolean;
+  rateLimited: (userId: string) => boolean | Promise<boolean>;
 }
 
 export type DeleteAccountResult = { ok: true } | { ok: false; error: string };
@@ -45,7 +45,7 @@ export async function deleteAccountFlow(
   const user = await deps.getSessionUser();
   if (!user) return fail("Please sign in again.");
 
-  if (deps.rateLimited(user.id)) {
+  if (await deps.rateLimited(user.id)) {
     return fail("Too many attempts. Please try again later.");
   }
 

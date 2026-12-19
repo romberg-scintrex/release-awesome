@@ -1,4 +1,12 @@
 -- ============================================================================
+--  STALE: written for the single-owner schema (0001-0004), before multi-tenancy.
+--  It inserts rows with no `user_id` and into `site_settings` / `posts`, which
+--  0005 / 0011 changed or removed, so it cannot run against the current schema.
+--  Kept for reference only. A multi-tenant seed does not exist yet; create a
+--  throwaway account on a Supabase branch instead (see AGENTS.md).
+-- ============================================================================
+
+-- ============================================================================
 --  Dummy seed data — run AFTER 0001_init.sql.
 --  These projects are published so the live site has content immediately.
 --  Unpublish / delete them from the admin panel once you add real posts.

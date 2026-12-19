@@ -40,6 +40,9 @@ export const RELEASES: Release[] = [
       "New accounts now give their name at registration, and the dashboard shows your real counts of projects, posts, tools and testimonials with a short checklist to finish setting up your portfolio.",
       "You can now write your About page yourself, in up to three scenes, from the new About section of the admin. A portfolio's About page no longer shows any stock photo, timeline or skills that belong to someone else.",
       "Portfolios that have no name of their own or nothing published yet are now hidden from search engines, the sitemap and the homepage showcase until they do. The platform also publishes a robots.txt and a sitemap.xml.",
+      "Sign-up and contact-form limits are now shared across all servers when a shared store is configured, so they can no longer be sidestepped by landing on a different server.",
+      "Your Tools page now lists only tools visitors can use; tech-stack entries show in the marquee on your home page. Each item has a \"Shown as\" choice when you add or edit it.",
+      "Removed the previous owner-only /about and /blog pages and the old posts and site-settings code; they are reserved names and no longer exist.",
     ],
   },
 ];

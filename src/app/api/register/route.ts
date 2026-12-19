@@ -38,7 +38,7 @@ import { isEmail, validatePassword } from "@/lib/auth/credentials";
 
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_PER_WINDOW = 3;
-const limiter = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_PER_WINDOW });
+const limiter = createRateLimiter({ name: "register", windowMs: WINDOW_MS, max: MAX_PER_WINDOW });
 
 
 /** The display name shown on the portfolio; without one it would default to the email. */
@@ -108,7 +108,7 @@ export async function POST(req: Request) {
 
   // 2) Rate limit
   const ip = clientIp(req);
-  if (limiter.limited(ip)) {
+  if (await limiter.limited(ip)) {
     return bad("Too many attempts from this connection. Please try again later.", 429);
   }
 

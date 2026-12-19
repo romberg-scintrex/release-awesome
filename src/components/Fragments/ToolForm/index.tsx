@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { adminPath } from "@/lib/admin/paths";
 import { Loader2 } from "lucide-react";
-import type { Tool, ToolKind } from "@/lib/types";
+import type { Tool, ToolKind, ToolSurface } from "@/lib/types";
 import type { ToolInput } from "@/lib/admin/types";
 import { createTool, updateTool } from "@/app/admin/action";
 import { TOOL_COMPONENTS } from "@/lib/tools/registry";
@@ -50,6 +50,7 @@ export function ToolForm({
   const [iconUrl, setIconUrl] = useState<string | null>(initial?.icon ?? null);
   const [coverUrl, setCoverUrl] = useState<string | null>(initial?.coverURL ?? null);
   const [gradient, setGradient] = useState(initial?.gradient ?? GRADIENTS[0]);
+  const [surface, setSurface] = useState<ToolSurface>(initial?.surface ?? "tool");
   const [kind, setKind] = useState<ToolKind>(initial?.kind ?? "embedded");
   const [componentKey, setComponentKey] = useState(
     initial?.componentKey ?? TOOL_COMPONENTS[0]?.key ?? "",
@@ -74,8 +75,9 @@ export function ToolForm({
     if (!name.trim()) return setError("Name is required.");
     const finalSlug = (slug || slugify(name)).trim();
     if (!finalSlug) return setError("Slug is required.");
-    if (kind === "embedded" && !componentKey) return setError("Pick a built-in tool component.");
-    if (kind === "external" && !externalUrl.trim())
+    const isStack = surface === "stack";
+    if (!isStack && kind === "embedded" && !componentKey) return setError("Pick a built-in tool component.");
+    if (!isStack && kind === "external" && !externalUrl.trim())
       return setError("Add the external URL this tool links to.");
 
     setSaving(true);
@@ -88,9 +90,11 @@ export function ToolForm({
       icon: iconUrl || null,
       coverURL: coverUrl || null,
       gradient,
-      kind,
-      componentKey: kind === "embedded" ? componentKey : null,
-      externalUrl: kind === "external" ? externalUrl.trim() : null,
+      // A tech-stack entry is a label on your home page: nothing to run, nowhere to link.
+      kind: isStack ? "external" : kind,
+      surface,
+      componentKey: !isStack && kind === "embedded" ? componentKey : null,
+      externalUrl: !isStack && kind === "external" ? externalUrl.trim() : null,
       featured,
       published,
       sortOrder: Number(sortOrder) || 0,
@@ -139,7 +143,35 @@ export function ToolForm({
         </div>
       </div>
 
+      {/* Where it shows up */}
+      <div className={card}>
+        <h2 className="font-display text-lg font-semibold">Shown as</h2>
+        <p className="mt-1 text-xs text-ink-400">
+          A tool is something visitors can use; it is listed on your Tools page. A tech-stack
+          entry is a skill label in the marquee on your home page.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {([["tool", "A tool"], ["stack", "Tech-stack entry"]] as [ToolSurface, string][]).map(([v, label]) => (
+            <button
+              type="button"
+              key={v}
+              onClick={() => setSurface(v)}
+              aria-pressed={surface === v}
+              className={cn(
+                "rounded-full border px-4 py-1.5 text-sm transition-colors",
+                surface === v
+                  ? "border-transparent bg-ink-950 text-white dark:bg-white dark:text-ink-950"
+                  : "border-black/15 text-ink-500 hover:text-ink-950 dark:border-white/15 dark:hover:text-white",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* What it is */}
+      {surface === "tool" && (
       <div className={card}>
         <h2 className="font-display text-lg font-semibold">Type</h2>
         <p className="mt-1 text-xs text-ink-400">
@@ -189,6 +221,7 @@ export function ToolForm({
           </div>
         )}
       </div>
+      )}
 
       {/* Description */}
       <div className={card}>

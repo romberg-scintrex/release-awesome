@@ -16,7 +16,7 @@ import { isEmail } from "@/lib/auth/credentials";
  * verified in the browser with `verifyOtp`, which Supabase rate-limits itself.
  */
 
-const limiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
+const limiter = createRateLimiter({ name: "recover", windowMs: 15 * 60 * 1000, max: 5 });
 
 function toStr(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   }
 
   const ip = clientIp(req);
-  if (limiter.limited(ip)) {
+  if (await limiter.limited(ip)) {
     return NextResponse.json(
       { ok: false, error: "Too many attempts from this connection. Please try again later." },
       { status: 429 },

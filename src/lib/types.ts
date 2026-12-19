@@ -86,22 +86,14 @@ export interface SiteSettings {
   stats: Stat[]; /** Editable headline stats (GPA, projects shipped, …) for the About section. */
 }
 
-export interface Post {
-  id: string;
-  slug: string;
-  title: string;
-  excerpt: string;
-  content: string; // Markdown
-  coverUrl: string | null;
-  tags: string[];
-  featured: boolean;
-  published: boolean;
-  publishedAt: string|null;
-  updatedAt: string|null;
-  sortOrder: number;
-}
-
 export type ToolKind = "embedded" | "external";
+
+/**
+ * Where a `tools` row shows up. `stack` is a tech-stack entry (the marquee on
+ * /:username); `tool` is something a visitor can use (/:username/tools).
+ * Migration 0010. Before it, the two were indistinguishable (G22).
+ */
+export type ToolSurface = "tool" | "stack";
 
 export interface Tool {
   id: string;
@@ -114,6 +106,7 @@ export interface Tool {
   coverURL: string|null;
   gradient: string;
   kind: ToolKind;
+  surface: ToolSurface;
   componentKey: string | null; // registry key when kind === "embedded"
   externalUrl: string | null; // link target when kind === "external"
   featured: boolean;

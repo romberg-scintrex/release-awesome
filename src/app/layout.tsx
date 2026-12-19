@@ -4,7 +4,6 @@ import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/Elements/Providers/ThemeProvider";
 import { SiteFrame } from "@/components/Layouts/SiteFrame";
-import { getSettings } from "@/lib/queries";
 import { PLATFORM, jsonLdHtml } from "@/lib/utils";
 
 const geistSans = Geist({
@@ -84,8 +83,6 @@ export const viewport: Viewport = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const settings = await getSettings();
-
   // JSON-LD for the platform. Person and ProfilePage describe a tenant and
   // belong on /:username pages, which build their own - the root must not
   // claim to be about any individual. See ADR-015.
@@ -114,10 +111,7 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: jsonLdHtml(websiteLd) }}
         />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-          {/* `settings` is the platform owner's site_settings and feeds only the
-              legacy /about and /blog footer. No tenant component reads it
-              (src/__tests__/tenant-isolation.test.ts); delete it with those pages. */}
-          <SiteFrame settings={settings}>{children}</SiteFrame>
+          <SiteFrame>{children}</SiteFrame>
         </ThemeProvider>
         <Analytics />
       </body>

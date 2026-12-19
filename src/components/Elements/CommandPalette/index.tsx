@@ -23,7 +23,6 @@ import {
 import { SOCIAL_ICONS } from "@/components/Elements/Icons";
 import type { PaletteContact } from "@/lib/palette";
 import { cn } from "@/lib/utils";
-import { notifyCV } from "@/lib/notify-client";
 
 interface Command {
   id: string;
@@ -111,7 +110,6 @@ export function CommandPalette({
         group: "Actions",
         icon: Download,
         perform: () => {
-          notifyCV();
           window.open(href, "_blank", "noopener,noreferrer");
           close();
         },
