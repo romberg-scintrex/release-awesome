@@ -28,6 +28,8 @@ interface NavItem {
   label: string;
   Icon: LucideIcon;
   exact?: boolean;
+  /** `data-tour` id the guided tour points at. */
+  tour?: string;
   /**
    * No item uses this today - the only group was About, whose two children do
    * not exist yet. The machinery stays because that section returns with
@@ -72,6 +74,7 @@ export function adminNavItems(username: string): NavItem[] {
     label,
     Icon,
     exact,
+    tour: `nav-${sub.slice(1) || "dashboard"}`,
   }));
 }
 
@@ -94,6 +97,7 @@ export function NavbarAdmin({ username }: Readonly<{ username: string }>) {
           <Link
             key={item.href}
             href={item.href!}
+            data-tour={item.tour}
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",

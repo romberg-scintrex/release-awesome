@@ -151,6 +151,7 @@ export function ReorderableList({
                 }}
                 onDragEnd={reset}
                 title="Drag to reorder"
+                data-tour="row-reorder"
                 aria-label="Drag to reorder"
                 className="shrink-0 cursor-grab touch-none rounded-md p-1 text-ink-300 transition-colors hover:bg-black/5 hover:text-ink-600 active:cursor-grabbing dark:text-ink-500 dark:hover:bg-white/10 dark:hover:text-ink-200"
               >
@@ -158,7 +159,7 @@ export function ReorderableList({
               </button>
 
               {/* up / down */}
-              <div className="flex shrink-0 flex-col">
+              <div className="flex shrink-0 flex-col" data-tour="row-move">
                 <button
                   type="button"
                   onClick={() => moveBy(id, -1)}

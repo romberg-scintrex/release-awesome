@@ -44,6 +44,21 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0021` (tenant-onboarding), part 1 - in the working tree, **no migration**. Guided
+tour of the admin with **driver.js** (new dependency, MIT, no runtime deps):
+
+- `Guide` button in the admin sidebar replays the tour for the current page; the dashboard
+  tour also opens once per username per browser (`localStorage admin-tour-seen:<username>`).
+- Copy and routing are pure data in `lib/admin/tours.ts`; steps point at `data-tour="..."`
+  attributes on the menu items, list/row buttons, forms, settings cards and account cards.
+  A step whose element is absent is skipped. `tours.test.ts` fails if a tour names a
+  `data-tour` id that no markup carries, so renaming a button cannot silently break it.
+- driver.js renders descriptions as HTML: tour copy is static text only, never tenant data
+  (a test rejects `<`/`>`). CSP already allows its inline styles (`style-src 'unsafe-inline'`).
+- Not shown on the consent prompt (the panel is not mounted there).
+- Still to do in 0021: real dashboard counts, About-scenes admin, first-run checklist,
+  and the profile-name default (see 0020 note).
+
 Branch `0020` (tenant-metadata-og) - in the working tree, **no migration**. Link
 previews and JSON-LD use only the tenant's own data (G27):
 

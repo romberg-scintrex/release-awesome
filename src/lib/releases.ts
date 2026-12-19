@@ -36,6 +36,7 @@ export const RELEASES: Release[] = [
       "You can now permanently delete your own account from the Account page. It removes your portfolio, everything you added and your uploaded files, and asks you to type your username and enter your password first.",
       "Accounts created before consent was recorded, or when the Terms or Privacy notice change, are asked to review and accept them before using the admin panel. Until then only accepting, deleting the account, contacting the administrator and signing out are available.",
       "Shared links to a portfolio now show that owner's own name, role and picture, and never another person's: each portfolio has its own preview card, page titles no longer repeat the name, and the homepage preview describes the platform instead of one person.",
+      "The admin panel now has a Guide button that walks you through the menu and the buttons on each page (adding, editing, reordering, publishing, deleting and saving). It also opens once the first time you reach your dashboard.",
     ],
   },
 ];

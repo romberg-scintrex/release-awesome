@@ -44,7 +44,7 @@ export function SaveTestimonial() {
   }
 
   return (
-    <div className="rounded-2xl border border-dashed border-black/15 bg-white/50 p-4 dark:border-white/15 dark:bg-white/[0.02]">
+    <div data-tour="testimonial-add" className="rounded-2xl border border-dashed border-black/15 bg-white/50 p-4 dark:border-white/15 dark:bg-white/[0.02]">
       <h2 className="text-xs font-medium uppercase tracking-[0.14em] text-ink-400">Add testimonial</h2>
       <textarea
         rows={2}

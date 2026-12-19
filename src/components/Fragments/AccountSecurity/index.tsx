@@ -96,7 +96,7 @@ export function ChangePassword({ email }: Readonly<{ email: string }>) {
   }
 
   return (
-    <section className={cardClass} aria-labelledby="pw-title">
+    <section className={cardClass} aria-labelledby="pw-title" data-tour="account-password">
       <h2 id="pw-title" className="font-display text-lg font-semibold">
         Password
       </h2>
@@ -221,7 +221,7 @@ export function ChangeEmail({ email }: Readonly<{ email: string }>) {
   }
 
   return (
-    <section className={cardClass} aria-labelledby="em-title">
+    <section className={cardClass} aria-labelledby="em-title" data-tour="account-email">
       <h2 id="em-title" className="font-display text-lg font-semibold">
         Email
       </h2>
