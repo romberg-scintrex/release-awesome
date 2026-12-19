@@ -6,6 +6,7 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { SUPABASE_URL } from "@/lib/supabase/config";
 import { getProfileByUsername } from "@/lib/queries-by-user";
 import { normalizeUsername } from "@/lib/username";
+import { topicLabel } from "@/lib/contact-topics";
 
 /**
  * Contact form backend.
@@ -141,11 +142,12 @@ export async function POST(req: Request) {
 
   const name = toString(payload.name).trim();
   const email = toString(payload.email).trim();
-  const subject = toString(payload.subject).trim();
+  const rawSubject = toString(payload.subject).trim();
   const message = toString(payload.message).trim();
   const company = toString(payload.company); // honeypot (raw, untrimmed)
   const token = toString(payload.turnstileToken);
   const username = toString(payload.username).trim();
+  const topic = toString(payload.topic).trim();
 
   // 1) Honeypot — pretend success so bots don't retry.
   if (company) return NextResponse.json({ ok: true });
@@ -160,7 +162,17 @@ export async function POST(req: Request) {
   if (!name || name.length > 100) return bad("Please enter your name.");
   if (!email || !isEmail(email) || email.length > 200)
     return bad("Please enter a valid email address.");
-  if (subject.length > 150) return bad("Subject is too long.");
+  if (rawSubject.length > 150) return bad("Subject is too long.");
+
+  // Topic exists only on the platform form. Re-validated against the allow-list
+  // (never trust the client), and ignored for tenant mail so it cannot be used
+  // to dress a tenant's inbox message as an operator report.
+  let subject = rawSubject;
+  if (topic && !username) {
+    const label = topicLabel(topic);
+    if (!label) return bad("Please choose a valid topic.");
+    subject = rawSubject ? `[${label}] ${rawSubject}` : `[${label}]`;
+  }
   if (!message || message.length < 10 || message.length > 5000)
     return bad("Message must be between 10 and 5000 characters.");
 

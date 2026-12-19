@@ -6,6 +6,7 @@ import { AlertCircle, Check, Loader2, Send } from "lucide-react";
 import { Turnstile } from "@/components/Elements/Turnstile";
 import { Field } from "@/components/Elements/Field";
 import { useContactForm } from "@/hooks/useContactForm";
+import { CONTACT_TOPICS } from "@/lib/contact-topics";
 import { cn, inputClasses } from "@/lib/utils";
 
 export function ContactForm({
@@ -17,6 +18,7 @@ export function ContactForm({
   const [state, actions] = useContactForm(username);
   const { fields, status, errorMsg } = state;
 
+  const platform = !username;
   const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
   return (
@@ -32,7 +34,7 @@ export function ContactForm({
             name="fullName"
             type="text"
             autoComplete="name"
-            placeholder="Release Awesome"
+            placeholder="Your name"
             aria-invalid={!!fields.name.error}
             aria-describedby={fields.name.error ? "name-error" : undefined}
             {...actions.bind("name")}
@@ -54,6 +56,24 @@ export function ContactForm({
           />
         </Field>
 
+        {platform && (
+          <Field label="Topic" htmlFor="topic" error={null}>
+            <select
+              id="topic"
+              name="topic"
+              value={state.topic || "other"}
+              onChange={(e) => actions.setTopic(e.target.value)}
+              className={inputClasses(null)}
+            >
+              {CONTACT_TOPICS.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+
         <Field label="Subject (optional)" htmlFor="subject" error={fields.subject.error}>
           <input
             id="subject"
@@ -72,7 +92,7 @@ export function ContactForm({
             id="message"
             name="message"
             rows={5}
-            placeholder="Tell me what you're working on…"
+            placeholder={platform ? "How can we help?" : "Tell me what you're working on…"}
             aria-invalid={!!fields.message.error}
             aria-describedby={fields.message.error ? "message-error" : undefined}
             {...actions.bind("message")}
@@ -145,7 +165,9 @@ export function ContactForm({
           >
             {status === "success" ? <Check size={16} /> : <AlertCircle size={16} />}
             {status === "success"
-              ? "Message sent. I'll reply within a day."
+              ? platform
+                ? "Message sent. Thank you."
+                : "Message sent. I'll reply within a day."
               : (errorMsg ?? "Something went wrong. Please try again.")}
           </motion.div>
         )}

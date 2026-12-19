@@ -450,3 +450,35 @@ pages. Tenant heroes need their own design — which is also an opportunity, sin
 [`specs/landing-3d-experience`](../specs/landing-3d-experience/design.md), is a
 candidate to repurpose for tenant portfolios instead — reconsider that deletion
 in light of this ADR.
+
+---
+
+## ADR-026 — A public release log, for production changes only
+
+**Status:** Accepted
+**Date:** 2026-12-20
+
+The log is **platform-wide**: one history of every change tagged to production
+for the whole project, not a per-tenant feature (there is no
+`/:username/releases`, and tenants cannot edit it).
+
+`/releases` lists releases and `/releases/tag/:version` shows one, headed
+`v1.0 - 20 December 2026`. The data is a checked-in file, `src/lib/releases.ts`,
+newest first, and an entry is added **only when the change is live in production**.
+
+**Why a file, not git tags or the GitHub API.** It needs no token, no network
+call at build or request time, and no failure mode on the public page. The cost
+is that it is hand-maintained, so "production only" is a convention (stated in
+the file header and in `workflow.md`'s definition of done), not an enforced rule.
+Deriving it from GitHub Releases is possible later and would replace the file.
+
+**Consequences.**
+
+- `releases` is a **root static segment**, so it is in `ROOT_STATIC_SEGMENTS` and
+  must be in `reserved_usernames`: migration `0008_reserve_releases.sql`. Its
+  precheck (no existing profile named `releases`) must pass before it is applied.
+  `routes.test.ts` now reads all migrations, not just `0006`.
+- Tags must match `v<n>(.<n>)*`; anything else, or a tag absent from the log, is a
+  404 (`dynamicParams = false`).
+- The first entry (`v1.0`, 2026-12-20, security hardening) was drafted by the
+  implementer; the operator owns the real version numbers and dates.

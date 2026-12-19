@@ -5,6 +5,9 @@ import type { ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import { Navbar } from "../Navbar";
 import { Footer } from "../Footer";
+import { PlatformFooter } from "../PlatformFooter";
+import { PlatformShell } from "../PlatformShell";
+import { footerKind, isBareRoute, routeKind } from "@/lib/routes";
 import { CustomCursor } from "@/components/Elements/CustomCursor";
 import { PageTransition } from "@/components/Elements/PageTransition";
 import { CommandPalette } from "@/components/Elements/CommandPalette";
@@ -35,16 +38,32 @@ export function SiteFrame({
   // Memprioritaskan prop profile jika dipass langsung, jika tidak gunakan dari context
   const profile = propProfile ?? contextProfile;
 
-  // Bare children for the CMS and the auth pages. Sign-in and registration are
-  // self-contained - they link to each other and nowhere else - so the public
-  // navbar, footer, custom cursor, smooth scroll and command palette would all
-  // be weight with nothing to do.
-  const bare =
-    pathname?.startsWith("/admin") || pathname === "/login" || pathname === "/register";
+  // One classifier decides both questions (src/lib/routes.ts): which paths are
+  // bare, and which footer a path gets. Do not add a path list here.
+  const path = pathname ?? "/";
+  const footer = footerKind(path, Boolean(profile));
 
-  if (bare) {
-    return <>{children}</>;
+  // Every platform route is one screen: chrome + scrolling main + pinned
+  // footer (PlatformShell). Only the home page also gets the portfolio navbar,
+  // cursor and command palette; the other platform pages are self-contained.
+  if (routeKind(path) === "platform") {
+    if (isBareRoute(path)) {
+      return <PlatformShell>{children}</PlatformShell>;
+    }
+    return (
+      <MotionConfig reducedMotion="user">
+        <RouteProgress />
+        <CustomCursor />
+        <CommandPalette />
+        <PlatformShell top={<Navbar profile={profile} />}>
+          <PageTransition>{children}</PageTransition>
+        </PlatformShell>
+      </MotionConfig>
+    );
   }
+
+  // The CMS renders bare and without a footer.
+  if (isBareRoute(path)) return <>{children}</>;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -56,7 +75,10 @@ export function SiteFrame({
       <PageTransition>
         <main className="relative">{children}</main>
       </PageTransition>
-      <Footer settings={settings} profile={profile} />
+      {footer === "platform" && <PlatformFooter />}
+      {(footer === "legacy-owner" || footer === "tenant") && (
+        <Footer settings={settings} profile={profile} />
+      )}
       <ScrollTop />
     </MotionConfig>
   );

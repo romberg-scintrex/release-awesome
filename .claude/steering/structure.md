@@ -45,7 +45,9 @@ next-0000/
     │   ├── page.tsx            → home; ISR 60
     │   ├── globals.css         → 629 lines: @config, CSS vars, components, utilities
     │   ├── about/              → ScrollyTelling + Timeline; ISR 60
-    │   ├── contact/            → ContactLayout
+    │   ├── contact/            → platform contact form (administrator); force-dynamic
+    │   ├── terms/, privacy/    → legal pages (draft until LEGAL_REVIEWED)
+    │   ├── releases/           → page.tsx (list) + tag/[version]/page.tsx
     │   ├── blog/               → page.tsx + [slug]/page.tsx — both notFound() stubs
     │   ├── admin/
     │   │   ├── layout.tsx      → auth gate + SetupNotice + sidebar
@@ -71,7 +73,8 @@ next-0000/
     │   │                         ScrollyTelling, Timeline, SectionHeading,
     │   │                         SliderDesktop, SliderMobile, MediaUpload,
     │   │                         ReorderableList, ToolForm, ToolRowActions
-    │   └── Layouts/            → 13 shells: SiteFrame, Navbar, Footer,
+    │   └── Layouts/            → 15 shells: SiteFrame, Navbar, Footer, PlatformFooter,
+    │                             PlatformPage (+DraftNotice),
     │                             HeroSection, MarqueeTech, Testimonials,
     │                             WritingSliderSection, Contact, AdminNavbar,
     │                             AdminTestimonials/{Save,RowWithActions},
@@ -90,6 +93,12 @@ next-0000/
     │   ├── turnstile.ts        → server-side CAPTCHA verification
     │   ├── safe-redirect.ts    → open-redirect guard for ?redirect=
     │   ├── routes.ts           → ROOT_STATIC_SEGMENTS; tested against reserved_usernames
+    │   │                         (the test reads EVERY migration, so a new root route
+    │   │                         needs a migration that reserves its name)
+    │   ├── contact-topics.ts   → allow-list for the /contact topic select; used client + server
+    │   ├── platform.ts         → PLATFORM_FOOTER_LINKS + copyright; the only footer content
+    │   ├── legal.ts            → LEGAL_REVIEWED, CONSENT_VERSION, LEGAL_UPDATED
+    │   ├── releases.ts         → release log: production-live changes only, newest first
     │   ├── admin/              → queries.ts ("use server"), types.ts, upload.ts
     │   ├── supabase/           → client.ts, server.ts, middleware.ts, config.ts
     │   ├── tools/registry.ts   → 11 TOOL_COMPONENTS; renderer missing
