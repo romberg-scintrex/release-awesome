@@ -5,7 +5,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { NavbarAdmin } from "@/components/Layouts/AdminNavbar";
 import { createClient } from "@/lib/supabase/server";
 import { getOwnProfile } from "@/lib/admin/queries";
-import { PendingNotice } from "@/components/Fragments/PendingNotice";
+import { SuspendedNotice } from "@/components/Fragments/SuspendedNotice";
 import { signOut } from "./action";
 
 export const metadata: Metadata = {
@@ -71,9 +71,7 @@ export default async function AdminLayout( {children}: {children: React.ReactNod
         </aside>
 
         <main className="min-w-0 flex-1">
-          {own && own.status && own.status !== "approved" && (
-            <PendingNotice status={own.status} username={own.username} />
-          )}
+          {own?.status === "suspended" && <SuspendedNotice username={own.username} />}
           {children}
         </main>
       </div>

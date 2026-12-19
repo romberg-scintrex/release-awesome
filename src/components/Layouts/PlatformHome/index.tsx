@@ -72,8 +72,8 @@ export function PlatformHome({ showcase }: Readonly<{ showcase: Profile[] }>) {
               },
               {
                 Icon: ShieldCheck,
-                title: "Go live once reviewed",
-                body: "Every new portfolio is checked by a person before it is public.",
+                title: "Live from the first minute",
+                body: "Your portfolio is public at your address as soon as you sign up.",
               },
             ].map(({ Icon, title, body }, i) => (
               <li key={title}>

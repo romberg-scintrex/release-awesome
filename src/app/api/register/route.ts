@@ -9,6 +9,7 @@ import {
   checkUsername,
   USERNAME_ERROR_MESSAGE,
 } from "@/lib/username";
+import { CONSENT_VERSION } from "@/lib/legal";
 
 /**
  * Registration backend.
@@ -22,6 +23,9 @@ import {
  *   4. Turnstile  — Cloudflare CAPTCHA verified server-side.
  *   5. Username   — reserved and taken checked before signUp, so the caller
  *                   gets a specific reason.
+ *   6. Consent    — `consent === true` is required. It is re-enforced in the database
+ *                   (handle_new_user raises CONSENT_REQUIRED), because the anon key
+ *                   is public and a direct auth.signUp skips this route entirely.
  * Then the account is created and the tenant is signed in.
  *
  * Why step 5 exists even though handle_new_user() already enforces all of it:
@@ -37,6 +41,8 @@ const limiter = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_PER_WINDOW });
 
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 72; // bcrypt truncates beyond this
+
+const CONSENT_MESSAGE = "Please accept the Terms and Privacy notice to create an account.";
 
 function bad(error: string, status = 422) {
   return NextResponse.json({ ok: false, error }, { status });
@@ -64,6 +70,9 @@ function fromTriggerError(message: string): { error: string; status: number } | 
   if (message.includes("USERNAME_INVALID")) {
     return { error: USERNAME_ERROR_MESSAGE.format, status: 422 };
   }
+  if (message.includes("CONSENT_REQUIRED")) {
+    return { error: CONSENT_MESSAGE, status: 422 };
+  }
   return null;
 }
 
@@ -87,9 +96,14 @@ export async function POST(req: Request) {
   const password = toStr(payload.password);
   const company = toStr(payload.company); // honeypot (raw, untrimmed)
   const token = toStr(payload.turnstileToken);
+  // Strictly `true`: a string, a number or a missing field is not consent.
+  const consent = payload.consent === true;
 
   // 1) Honeypot — pretend success so bots don't retry. No account is created.
   if (company) return NextResponse.json({ ok: true });
+
+  // 1b) Consent. Checked before anything is spent on it (rate limit, CAPTCHA).
+  if (!consent) return bad(CONSENT_MESSAGE);
 
   // 2) Rate limit
   const ip = clientIp(req);
@@ -117,13 +131,15 @@ export async function POST(req: Request) {
     return bad(USERNAME_ERROR_MESSAGE[usernameError], usernameError === "format" ? 422 : 409);
   }
 
-  // Create the account. handle_new_user() inserts the profiles row with
-  // status = 'pending'; the portfolio stays unpublished until it is approved.
+  // Create the account. handle_new_user() inserts the profiles row live
+  // (status = 'approved', ADR-020) and stamps the consent record from this
+  // metadata. The version is the server's, never the client's: the client says
+  // "I consent", the server says to which text.
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username } },
+    options: { data: { username, consent: true, consent_version: CONSENT_VERSION } },
   });
 
   if (error) {
@@ -134,10 +150,30 @@ export async function POST(req: Request) {
   }
 
   // With email confirmations enabled in Supabase, signUp returns a user but no
-  // session. Say so rather than redirecting to an admin panel they cannot open.
+  // session. The account exists, so this is not a failure - but it is a
+  // misconfiguration for this product: registration is meant to land the tenant
+  // in their own admin immediately (ADR-020). Say so rather than redirecting to
+  // an admin panel they cannot open, and log it where the operator will see it.
   if (!data.session) {
+    console.error(
+      "[register] signUp returned no session: 'Confirm email' is enabled in Supabase Auth. " +
+        "Turn it off (Authentication > Providers > Email) so new tenants land in their admin.",
+    );
     return NextResponse.json({ ok: true, confirmEmail: true });
   }
 
-  return NextResponse.json({ ok: true });
+  // The username comes from the row the trigger actually wrote, not from the
+  // request: handle_new_user() is the authority on it. Falls back to the
+  // requested one only if the read fails, so the client never has to guess.
+  let created = username;
+  if (data.user?.id) {
+    const { data: row } = await supabase
+      .from("profiles")
+      .select("username")
+      .eq("id", data.user.id)
+      .maybeSingle();
+    if (row && typeof row.username === "string" && row.username) created = row.username;
+  }
+
+  return NextResponse.json({ ok: true, username: created });
 }

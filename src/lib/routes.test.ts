@@ -82,21 +82,20 @@ describe("routeKind", () => {
 describe("footerKind", () => {
   it.each(["/", "/login", "/register", "/terms", "/privacy", "/contact", "/releases", "/releases/tag/v1.0"])(
     "gives %s the platform footer",
-    (path) => expect(footerKind(path, false)).toBe("platform"),
+    (path) => expect(footerKind(path)).toBe("platform"),
   );
   it("gives the CMS no footer", () => {
-    expect(footerKind("/admin", false)).toBe("none");
-    expect(footerKind("/alice/admin", true)).toBe("none");
+    expect(footerKind("/admin")).toBe("none");
+    expect(footerKind("/alice/admin")).toBe("none");
   });
-  it("never gives a tenant path the owner footer", () => {
-    // No profile (as today, and for an unknown username's 404): platform footer.
-    expect(footerKind("/alice", false)).toBe("platform");
-    expect(footerKind("/alice", true)).toBe("tenant");
-    expect(footerKind("/alice/about", false)).not.toBe("legacy-owner");
+  it("leaves tenant paths to the tenant layout, never the owner or platform footer", () => {
+    for (const p of ["/alice", "/alice/about", "/alice/blog/post", "/alice/contact"]) {
+      expect(footerKind(p)).toBe("tenant");
+    }
   });
   it("keeps the legacy footer only on the legacy owner pages", () => {
-    expect(footerKind("/about", false)).toBe("legacy-owner");
-    expect(footerKind("/", false)).not.toBe("legacy-owner");
+    expect(footerKind("/about")).toBe("legacy-owner");
+    expect(footerKind("/")).not.toBe("legacy-owner");
   });
 });
 

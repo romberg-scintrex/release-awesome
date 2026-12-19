@@ -8,9 +8,13 @@
 
 -- Fixtures (as the table owner). Two tenants, A and B, each with a profile.
 begin;
-  insert into auth.users (id, email) values
-    ('aaaaaaaa-0000-0000-0000-000000000001', 'a@test.invalid'),
-    ('bbbbbbbb-0000-0000-0000-000000000002', 'b@test.invalid')
+  -- The consent metadata is required from 0009 on (handle_new_user refuses a
+  -- signup without it) and is harmless before that, so this file runs on either.
+  insert into auth.users (id, email, raw_user_meta_data) values
+    ('aaaaaaaa-0000-0000-0000-000000000001', 'a@test.invalid',
+     '{"consent":"true","consent_version":"2026-12-20"}'),
+    ('bbbbbbbb-0000-0000-0000-000000000002', 'b@test.invalid',
+     '{"consent":"true","consent_version":"2026-12-20"}')
   on conflict (id) do nothing;
   -- handle_new_user() normally creates these; make sure they exist either way.
   insert into public.profiles (id, username, name, email) values
@@ -140,7 +144,9 @@ begin
   set local role authenticated;
 
   begin
-    update public.profiles set status = 'approved' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+    -- Any value different from the current one: the trigger fires before the CHECK,
+    -- so this is rejected by the trigger whatever status the fixture happens to have.
+    update public.profiles set status = status || '-changed' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
     denied := false;
   exception when insufficient_privilege then denied := true;
   end;
@@ -179,7 +185,9 @@ begin
   perform set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', true);
   set local role authenticated;
   begin
-    update public.profiles set status = 'approved' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+    -- Any value different from the current one: the trigger fires before the CHECK,
+    -- so this is rejected by the trigger whatever status the fixture happens to have.
+    update public.profiles set status = status || '-changed' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
   exception when insufficient_privilege then
     get stacked diagnostics msg = message_text;
   end;
@@ -230,7 +238,13 @@ $$;
 -- The operator (table owner / dashboard / service role) can still change them.
 do $$
 begin
-  update public.profiles set status = 'rejected' where id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  -- 'suspended' from 0009 on, 'rejected' before it.
+  update public.profiles
+     set status = case when exists (select 1 from pg_constraint
+                                     where conname = 'profiles_status_check'
+                                       and pg_get_constraintdef(oid) like '%suspended%')
+                       then 'suspended' else 'rejected' end
+   where id = 'bbbbbbbb-0000-0000-0000-000000000002';
   update public.profiles set status = 'approved' where id = 'bbbbbbbb-0000-0000-0000-000000000002';
 end
 $$;

@@ -18,9 +18,9 @@ export default function RegisterPage() {
             Create your portfolio
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-500 dark:text-ink-300">
-            Pick a username, and your portfolio lives at that address. New
-            portfolios are reviewed before they go public — you can start
-            building straight away.
+            Pick a username, and your portfolio lives at that address. It is
+            live as soon as you sign up, and you can start building straight
+            away.
           </p>
         </div>
 
