@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Timeline } from "@/components/Fragments/Timeline";
-import { SectionHeading } from "@/components/Fragments/SectionHeading";
 import { ScrollyTelling } from "@/components/Fragments/ScrollyTelling";
-import { Parallax } from "@/components/Elements/Parallax";
+import { safeHttpUrl } from "@/lib/safe-url";
 import {
   tenantDescription,
   tenantOpenGraph,
@@ -43,38 +41,32 @@ export default async function UserAboutPage({ params }: PageProps) {
 
   if (!profile) notFound();
 
-  const avatarUrl =
-    profile.aboutImageURL && profile.aboutImageURL.trim() !== ""
-      ? profile.aboutImageURL
-      : "/images/avatar.png";
+  // Only the tenant's own picture. There is deliberately no default: a stock
+  // fallback here used to be the platform operator's photograph, shown as every
+  // tenant's portrait.
+  const avatarUrl = safeHttpUrl(profile.aboutImageURL) ?? undefined;
+
+  if (scenes.length === 0) {
+    // The owner has written no story yet. Say so plainly rather than render the
+    // scroll scene empty, and never fill the gap with anyone else's content.
+    return (
+      <div className="container flex min-h-[60vh] max-w-2xl flex-col justify-center py-28 text-center">
+        <h1 className="font-display text-3xl font-semibold tracking-tight">About {profile.name}</h1>
+        <p className="mt-4 text-[rgb(var(--muted))]">
+          {profile.description.trim() || `${profile.name} hasn't written their story yet.`}
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <>
-      {scenes && scenes.length > 0 && (
-        <ScrollyTelling
-          scenes={scenes}
-          avatarUrl={avatarUrl}
-          portraitName={profile.shortName}
-          portraitRole={profile.role.split(" ")[0].toUpperCase()}
-          portraitTag={profile.university}
-          portraitChip="Go · NextJS · Docker"
-        />
-      )}
-
-      <div id="timeline" className="container relative z-20 py-20 sm:py-28 scroll-mt-20">
-        <Parallax offset={20}>
-          <SectionHeading
-            index="02"
-            eyebrow="Path so far"
-            title="Education & Experience"
-            description="A condensed version of my engineering journey and milestones."
-          />
-        </Parallax>
-
-        <Parallax offset={36} className="mt-12">
-          <Timeline />
-        </Parallax>
-      </div>
-    </>
+    <ScrollyTelling
+      scenes={scenes}
+      avatarUrl={avatarUrl}
+      portraitName={profile.shortName || profile.name}
+      portraitRole={(profile.role.trim().split(" ")[0] ?? "").toUpperCase()}
+      portraitTag={profile.university}
+      portraitChip={profile.location}
+    />
   );
 }

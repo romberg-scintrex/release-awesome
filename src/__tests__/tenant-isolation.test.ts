@@ -25,6 +25,8 @@ const TENANT_SURFACE = [
   ...walk("src/components/Layouts/HeroSection"),
   ...walk("src/components/Layouts/TenantFooter"),
   ...walk("src/components/Elements/CommandPalette"),
+  "src/components/Fragments/ScrollyTelling/index.tsx",
+  "src/lib/admin/queries.ts",
   "src/lib/hero.ts",
   "src/lib/palette.ts",
   "src/lib/tenant-meta.ts",
@@ -43,6 +45,9 @@ const FORBIDDEN: [string, RegExp][] = [
   // SITE is the operator's personal identity (name, role, email, links). The
   // platform's own name and URL are PLATFORM; a tenant must never read SITE.
   ["SITE (the owner's identity constants)", /\bSITE\b/],
+  ["the owner's portrait", /images\/avatar\.png/],
+  ["the owner's timeline", /@\/components\/Fragments\/Timeline|\btimeline\b.*@\/lib\/default/],
+  ["the owner's skills chip", /Go · NextJS/],
 ];
 
 describe("tenant surface is free of the owner's identity", () => {

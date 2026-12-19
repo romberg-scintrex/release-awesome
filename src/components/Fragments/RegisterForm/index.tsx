@@ -23,6 +23,7 @@ export function RegisterForm() {
   const router = useRouter();
 
   const [username, setUsername] = useState("");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [company, setCompany] = useState(""); // honeypot
@@ -59,6 +60,7 @@ export function RegisterForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username: normalizeUsername(username),
+          name,
           email,
           password,
           company,
@@ -148,6 +150,24 @@ export function RegisterForm() {
             Your portfolio will live at <span className="font-mono">/{normalizeUsername(username) || "your-name"}</span>
           </p>
         )}
+      </Field>
+
+      <Field label="Your name" htmlFor="name" error={null}>
+        <input
+          id="name"
+          name="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className={inputClasses(null)}
+          autoComplete="name"
+          required
+          maxLength={80}
+          placeholder="Jane Doe"
+          aria-describedby="name-hint"
+        />
+        <p id="name-hint" className="mt-1 text-xs text-ink-400">
+          Shown as the title of your portfolio. You can change it later.
+        </p>
       </Field>
 
       <Field label="Email" htmlFor="email" error={null}>

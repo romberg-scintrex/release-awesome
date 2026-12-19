@@ -25,6 +25,8 @@ export type TourId =
   | "blogForm"
   | "tools"
   | "toolForm"
+  | "about"
+  | "aboutForm"
   | "testimonials"
   | "settings"
   | "account";
@@ -49,6 +51,11 @@ const MENU: TourStep[] = [
     target: "nav-tools",
     title: "Tools",
     description: "Small tools you publish on your portfolio, either built in or linking out.",
+  },
+  {
+    target: "nav-about",
+    title: "About",
+    description: "Tell your story in up to three scenes on your About page.",
   },
   {
     target: "nav-testimonials",
@@ -132,6 +139,8 @@ const TOURS: Record<TourId, TourStep[]> = {
       title: "Welcome to your admin panel",
       description: "A short tour of the menu and the buttons you will use. You can leave it at any time.",
     },
+    { target: "checklist", title: "Get started", description: "The quickest way to a finished portfolio. Each item links to where you do it, and the list disappears when you are done." },
+    { target: "stats", title: "Your content at a glance", description: "How many projects, posts, tools and testimonials you have, and how many are published. Click one to open it." },
     ...MENU,
     ...FOOTER,
   ],
@@ -159,6 +168,16 @@ const TOURS: Record<TourId, TourStep[]> = {
   toolForm: [
     { target: "form-title", title: "Details", description: "Name it and say what it does in one line." },
     ...FORM_END("tool"),
+  ],
+  about: [
+    { target: "new-item", title: "New scene", description: "Add a scene to your About story. You can have up to three." },
+    { target: "row-edit", title: "Edit", description: "Change the text, the side it sits on, or its button." },
+    { target: "row-publish", title: "Publish or hide", description: "A hidden scene is a draft and does not appear on your page." },
+    { target: "row-delete", title: "Delete", description: "Asks you to confirm first. Deleting cannot be undone." },
+  ],
+  aboutForm: [
+    { target: "form-title", title: "Title", description: "The headline of this scene." },
+    ...FORM_END("scene"),
   ],
   testimonials: [
     { target: "testimonial-add", title: "Add a testimonial", description: "Type the quote, who said it and their role, then add it." },
@@ -200,6 +219,8 @@ export function tourForPath(pathname: string): TourId {
       return isForm ? "blogForm" : "blog";
     case "tools":
       return isForm ? "toolForm" : "tools";
+    case "about":
+      return isForm ? "aboutForm" : "about";
     case "testimonials":
       return "testimonials";
     case "settings":
