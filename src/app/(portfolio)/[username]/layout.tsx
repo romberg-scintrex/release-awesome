@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import { TenantFooter } from "@/components/Layouts/TenantFooter";
 import { ProfileProvider } from "@/components/Elements/Providers/ProfileProvider";
 import { getProfileByUsername } from "@/lib/queries-by-user";
 import { SITE, jsonLdHtml } from "@/lib/utils";
@@ -125,6 +126,7 @@ export default async function ProfileLayout({
       />
       <ProfileProvider value={profile}>
         {children}
+        <TenantFooter profile={profile} />
       </ProfileProvider>
     </>
   );

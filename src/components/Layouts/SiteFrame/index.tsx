@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import { Navbar } from "../Navbar";
 import { Footer } from "../Footer";
-import { PlatformFooter } from "../PlatformFooter";
 import { PlatformShell } from "../PlatformShell";
 import { footerKind, isBareRoute, routeKind } from "@/lib/routes";
 import { CustomCursor } from "@/components/Elements/CustomCursor";
@@ -41,7 +40,7 @@ export function SiteFrame({
   // One classifier decides both questions (src/lib/routes.ts): which paths are
   // bare, and which footer a path gets. Do not add a path list here.
   const path = pathname ?? "/";
-  const footer = footerKind(path, Boolean(profile));
+  const footer = footerKind(path);
 
   // Every platform route is one screen: chrome + scrolling main + pinned
   // footer (PlatformShell). Only the home page also gets the portfolio navbar,
@@ -75,10 +74,8 @@ export function SiteFrame({
       <PageTransition>
         <main className="relative">{children}</main>
       </PageTransition>
-      {footer === "platform" && <PlatformFooter />}
-      {(footer === "legacy-owner" || footer === "tenant") && (
-        <Footer settings={settings} profile={profile} />
-      )}
+      {/* "tenant" is rendered by the tenant layout, which holds the profile. */}
+      {footer === "legacy-owner" && <Footer settings={settings} profile={profile} />}
       <ScrollTop />
     </MotionConfig>
   );

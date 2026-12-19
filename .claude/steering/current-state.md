@@ -37,14 +37,14 @@ New gaps and status changes:
   while `LEGAL_REVIEWED = false` in `src/lib/legal.ts`. The repo asserts no legal
   compliance. They describe only what exists today: no deletion or password-reset
   promise until those ship. `CONSENT_VERSION` is defined for the consent branch.
-- **Footers: part A done on `0013`, part B open.** `PlatformFooter` now reads one
-  config (`src/lib/platform.ts`) and `SiteFrame` renders it on `/`, `/login`,
-  `/register`, the legal/contact/releases pages and 404s, chosen by
-  `routeKind`/`footerKind` in `lib/routes.ts`. The owner `Footer` survives only on
-  the legacy `/about` and `/blog`. **Tenant portfolios currently show the platform
-  footer**, not their own, because `SiteFrame` is above `ProfileProvider` - the
-  owner leak is gone but `TenantFooter` (part B, with `0015`) is still to build.
-  See [`specs/footer-separation`](../specs/footer-separation/tasks.md).
+- **Footers: separated.** `PlatformFooter` reads one config
+  (`src/lib/platform.ts`) and is rendered by `PlatformShell` on every platform
+  route; `TenantFooter` is built from the tenant's `Profile` only (empty field =
+  nothing, links validated) and mounted in the tenant layout; the owner `Footer`
+  survives only on legacy `/about` and `/blog`. `routeKind`/`footerKind` in
+  `lib/routes.ts` decide. The tenant navbar, palette and hero still use owner
+  data (G24/G25) - that is `0015`. See
+  [`specs/footer-separation`](../specs/footer-separation/tasks.md).
 - **Migration numbering:** `0007` and `0008` are taken. Any plan that said `0007`
   or `0008` for instant-access / job-recommendations now means `0009` / `0010`.
 - Lint is now **13 warnings** (not 8), unchanged by `0013`; all pre-existing.

@@ -35,14 +35,29 @@ owner's name, email or socials in its footer.
 
 ## Part B — tenant footer (branch `0015`)
 
-- [ ] B1. `TenantFooter({ profile })`: Profile only, empty field renders nothing,
+- [x] B1. `TenantFooter({ profile })`: Profile only, empty field renders nothing,
       links stay under `/:username`. (R4)
-- [ ] B2. Test: a profile with empty email/socials renders none of the owner's
+- [x] B2. Test: a profile with empty email/socials renders none of the owner's
       `settings` values (use distinctive owner values as the canary). (R4.2)
-- [ ] B3. Delete the old `Footer` and its `settings` fallback; tenant routes pass
+- [x] B3. Delete the old `Footer` and its `settings` fallback; tenant routes pass
       their resolved `Profile`. Closes the footer half of G24.
-- [ ] B4. Test: for any tenant path the frame renders `TenantFooter`, never
+- [x] B4. Test: for any tenant path the frame renders `TenantFooter`, never
       `PlatformFooter`, and vice-versa (`routeKind`).
+
+### As built (part B, delivered early on `0014`)
+
+- `TenantFooter({ profile })` is mounted in `(portfolio)/[username]/layout.tsx`,
+  the one place that holds the resolved `Profile`; `SiteFrame` renders nothing
+  for tenant paths (`footerKind` → `"tenant"`).
+- An unknown username 404s before that layout, so the root `not-found.tsx`
+  renders `PlatformFooter` for tenant-kind paths.
+- Social URLs and email are tenant-typed and rendered as `href`, so they pass
+  `lib/safe-url.ts` (http/https only; plain email only). The old `Footer` did not
+  check them (a stored `javascript:` URL would have run on click).
+- The "Designed & built by <tenant>" line is gone; it is replaced by a "Portfolio
+  on <platform>" link.
+- The old `Footer` and its `settings` fallback remain **only** for the legacy
+  `/about` and `/blog`; delete it with them (task 6.4).
 
 ## Ordering
 

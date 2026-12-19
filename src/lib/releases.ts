@@ -22,6 +22,11 @@ export const RELEASES: Release[] = [
     changes: [
       "Closed write access to legacy site settings and posts for signed-in users.",
       "Protected profile identity fields (id, username, status) from self-edit.",
+      "Added platform pages: Terms, Privacy, Contact the administrator (with topic selection) and this release log.",
+      "Reserved the `releases` username so it cannot shadow the release pages.",
+      "Platform pages now fit one screen with the footer always visible, on desktop and mobile.",
+      "Separated the footers: one platform footer for platform pages, and each portfolio's footer now shows only that owner's own details.",
+      "Portfolio footer links are validated, so a stored javascript: or malformed link is no longer rendered.",
     ],
   },
 ];

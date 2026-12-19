@@ -69,20 +69,23 @@ export function routeKind(pathname: string): RouteKind {
 export type FooterKind = "none" | "platform" | "legacy-owner" | "tenant";
 
 /**
- * Which footer a path renders. A tenant path with no resolved profile gets the
- * **platform** footer, never the owner's: before the tenant frame exists
- * (G24/G25), `SiteFrame` sits above `ProfileProvider` and never has a profile,
- * and showing the owner's name and email on someone else's portfolio is the
- * defect this separation exists to remove.
+ * Which footer a path gets.
+ *
+ * `tenant` means "the tenant layout renders it": `TenantFooter` is mounted in
+ * `(portfolio)/[username]/layout.tsx`, which is the only place that holds the
+ * resolved `Profile`. `SiteFrame` sits above that layout and never has one, so
+ * it renders nothing for a tenant path - it must not stand in for the tenant
+ * with the platform's or the owner's data. An unknown username never reaches
+ * that layout; the root 404 renders the platform footer for it.
  */
-export function footerKind(pathname: string, hasProfile: boolean): FooterKind {
+export function footerKind(pathname: string): FooterKind {
   switch (routeKind(pathname)) {
     case "cms":
       return "none";
     case "legacy":
       return "legacy-owner";
     case "tenant":
-      return hasProfile ? "tenant" : "platform";
+      return "tenant";
     case "platform":
       return "platform";
   }
