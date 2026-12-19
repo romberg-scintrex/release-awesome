@@ -44,6 +44,24 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0019` (reconsent-gate) - in the working tree, **no migration**. Accounts whose
+`consent_version` is NULL (everything registered before `0009`, including the
+operator's own) or differs from `CONSENT_VERSION` see only a blocking prompt in
+`/:username/admin` (ADR-022, requirement 8.8):
+
+- `needsConsent` (`lib/consent.ts`); the admin layout renders `ConsentGate` *instead of*
+  the panel, so pages are never mounted. Offered: accept, `/terms`, `/privacy`,
+  `/contact`, Delete account, Sign out.
+- `acceptConsent(true)` writes `consented_at` / `consent_version` with the **service
+  role** (the columns are trigger-protected from tenants); the version is the server's.
+- **Scope of the gate: the UI.** Server Actions and RLS are not consent-gated, so a
+  determined user can still call a mutation directly. That is a deliberate limit, not
+  an oversight; making mutations refuse would add a profile read to every action.
+- Needs `SUPABASE_SERVICE_ROLE_KEY` on the deployment; without it the prompt reports
+  that consent can't be recorded and the account stays gated.
+- **On deploy, every existing account is gated once**, including yours.
+- Bumping `CONSENT_VERSION` re-gates everyone: change it only when the text changes.
+
 Branch `0018` (account-deletion) - in the working tree, **no migration**. First code
 that destroys user data (ADR-023):
 

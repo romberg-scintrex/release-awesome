@@ -8,6 +8,8 @@ import { requireOwnProfile } from "@/lib/admin/session";
 import { decideAdminAccess } from "@/lib/admin/guard";
 import { adminPath } from "@/lib/admin/paths";
 import { SuspendedNotice } from "@/components/Fragments/SuspendedNotice";
+import { ConsentGate } from "@/components/Fragments/ConsentGate";
+import { needsConsent } from "@/lib/consent";
 import { signOut } from "@/app/admin/action";
 
 export const metadata: Metadata = {
@@ -42,6 +44,35 @@ export default async function AdminLayout({
   if (access.kind === "redirect") redirect(access.to);
 
   const { own } = access;
+
+  // Terms not accepted (or changed): nothing else is rendered. The page below is
+  // never mounted, so none of its content or controls is reachable from the UI;
+  // see ADR-022 for what this does and does not guard.
+  if (needsConsent(own)) {
+    return (
+      <div className="min-h-screen bg-[rgb(var(--bg))]">
+        <div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
+          <div className="flex items-center justify-between gap-4">
+            <p className="truncate text-xs text-ink-400">{own.email}</p>
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-ink-500 hover:bg-rose-500/10 hover:text-rose-500 dark:text-ink-300"
+              >
+                <LogOut size={16} />
+                Sign out
+              </button>
+            </form>
+          </div>
+          <ConsentGate
+            username={own.username}
+            existing={own.consentVersion !== null}
+            canDelete={Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[rgb(var(--bg))]">

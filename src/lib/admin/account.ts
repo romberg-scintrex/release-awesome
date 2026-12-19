@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_MEDIA_BUCKET, SUPABASE_URL } from "@/lib/supabase/config";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { CONSENT_VERSION } from "@/lib/legal";
+import { adminPath } from "@/lib/admin/paths";
+import { acceptConsentFlow, type AcceptConsentResult } from "@/lib/admin/consent";
 import {
   deleteAccountFlow,
   purgeUserMedia,
@@ -79,4 +82,45 @@ export async function deleteOwnAccount(input: DeleteAccountInput): Promise<Delet
     },
     input,
   );
+}
+
+/**
+ * Records that the signed-in user accepted the CURRENT terms. Service role,
+ * because the consent columns are protected from tenant writes; the user is the
+ * session user and the version is the server's. See lib/admin/consent.ts.
+ */
+export async function acceptConsent(accepted: boolean): Promise<AcceptConsentResult> {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) {
+    console.error("[consent] SUPABASE_SERVICE_ROLE_KEY is not set - cannot record consent.");
+    return { ok: false, error: "Consent can't be recorded right now. Please contact the administrator." };
+  }
+  const supabase = await createClient();
+  const admin = createSupabaseClient(SUPABASE_URL, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  let username: string | null = null;
+  const result = await acceptConsentFlow(
+    {
+      getSessionUserId: async () => {
+        const { data } = await supabase.auth.getUser();
+        return data.user?.id ?? null;
+      },
+      stamp: async (userId) => {
+        const { data, error } = await admin
+          .from("profiles")
+          .update({ consented_at: new Date().toISOString(), consent_version: CONSENT_VERSION })
+          .eq("id", userId)
+          .select("username")
+          .maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!data) throw new Error("no profile row updated");
+        username = typeof data.username === "string" ? data.username : null;
+      },
+    },
+    accepted,
+  );
+  if (result.ok && username) revalidatePath(adminPath(username), "layout");
+  return result;
 }
