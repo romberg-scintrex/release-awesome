@@ -44,6 +44,24 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0022` (signup-abuse-controls) - **no migration**. The replacement for human review
+(ADR-020, G36):
+
+- `lib/indexing.ts`: a portfolio is indexable only when approved, with a name other than the
+  email-local-part default, **and** >= 1 published item (projects, posts, tools, testimonials or
+  About scenes). An unreadable count counts as indexable, so a database blip never deindexes a
+  real portfolio. The default-name check is a heuristic on `profiles.email`.
+- Tenant layout adds `robots: noindex,nofollow` to non-indexable portfolios.
+- `app/robots.ts` (blocks `/api/`, `/admin`, `/*/admin`, `/login`; deliberately not the portfolios, so
+  their noindex tag can be read) and `app/sitemap.ts` (platform pages + indexable portfolios and
+  their published posts; `revalidate = 3600`; reads are four bulk queries, capped at 5000 rows each).
+- **Homepage showcase fixed:** it listed the newest *approved* profiles, so an empty or squatted
+  account got a free link from the platform's front page. It now uses `getIndexableProfiles`.
+- `steering/takedown.md`: the suspend / remove procedures and what each does not do.
+- **Still the operator's:** enable Supabase CAPTCHA; the rate limiter remains per-instance (ADR-011).
+- Not done: a per-portfolio `lastModified` beyond the profile's, a sitemap index for > 5000
+  tenants, and any automated detection of spam content.
+
 Branch `0021` (tenant-onboarding), part 2 - **no migration**. Remaining items of
 `instant-tenant-portfolio` group 6, plus leaks found while doing them:
 
