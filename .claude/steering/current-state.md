@@ -58,6 +58,35 @@ Branch `0022` (signup-abuse-controls) - **no migration**. The replacement for hu
 - **Homepage showcase fixed:** it listed the newest *approved* profiles, so an empty or squatted
   account got a free link from the platform's front page. It now uses `getIndexableProfiles`.
 - `steering/takedown.md`: the suspend / remove procedures and what each does not do.
+
+Branch `0023` (five planned branches in one: 0026 tools-vs-techstack, 0027 legacy-cleanup,
+0028 real-rate-limiting, 0029 hero-3d-asset, 0030 docs-and-coverage). **Two migrations,
+both manual.** Numbering note: the unmerged job-recommendations spec (commit 8e39d3e) planned
+`0010`; it must be renumbered when it lands.
+
+- **`0010_tools_surface.sql`** (ADR-029, G22): `tools.surface`, additive, one-time guarded
+  backfill. Safe to apply after deploy; the code infers the column when absent. S6 (the
+  embedded-tools production CSP check) is still open: it needs a published embedded tool, and
+  production has none.
+- **`0011_drop_legacy_tables.sql`** (ADR-030): DESTRUCTIVE. Drops `posts` and `site_settings`.
+  Deploy first, read its header, apply on a branch before production. Not applied by anyone yet.
+  After it, `supabase/tests/0007_*` no longer applies.
+- **Deleted:** `/about`, `/blog`, old `Footer`, `Timeline`, `Layouts/Contact`, `ContactInfo`
+  (async half), `lib/default.ts`, `notify-client`, the single-owner read layer, `Post`/`PostInput`,
+  `getListPosts`/`getPostById`, `reorderEntities("posts")`, the `.bak` files and `coverage.out`.
+  `routeKind` has no `legacy` kind and `footerKind` no `legacy-owner`.
+- **Rate limiting** (ADR-028): shared via Upstash REST when `UPSTASH_REDIS_REST_*` /
+  `KV_REST_API_*` are set; in-memory otherwise and on any Redis failure. **Without the env vars
+  production is unchanged** - set them to get the guarantee.
+- **Hero asset (M5):** the 78 MB `barong.glb` is gitignored (`/public/models/`), so it was never
+  committed. `gltf-transform optimize` (meshopt, WebP, 2048 px, simplify 0.001) makes it 1.73 MB
+  (`public/models/barong-opt.glb`, also gitignored) - **not visually checked**, and not uploaded to
+  Storage (a production write). **M6 (the 3D hero itself) is not built**: no R3F dependency, spec
+  re-baseline noted in `landing-3d-experience/tasks.md`.
+- **README** rewritten; `SetupNotice` no longer sends operators to `0001_init` + `seed.sql`.
+  `supabase/seed.sql` is marked stale (it predates multi-tenancy).
+- **Coverage** (G8): excludes cut from ~40 entries to tests, types, Next entry points and WebGL.
+  Lines coverage went from 56.9% (inflated) to **47.8%**. `src/proxy.ts` (the auth/route guard) is 0%.
 - **Still the operator's:** enable Supabase CAPTCHA; the rate limiter remains per-instance (ADR-011).
 - Not done: a per-portfolio `lastModified` beyond the profile's, a sitemap index for > 5000
   tenants, and any automated detection of spam content.
@@ -488,7 +517,7 @@ Dependencies are already installed and shipping weight for nothing:
 
 Covered by [`specs/embedded-tools-platform`](../specs/embedded-tools-platform/requirements.md).
 
-### G4 — `public/models/barong.glb` is 78 MB
+### G4 — `public/models/barong.glb` is 78 MB — ⚠️ MITIGATED 2026-12-20 (0023)
 
 Untracked, so not yet in git history. Committing it would permanently bloat the
 repo and breach Vercel deployment size limits. Must be compressed
@@ -497,33 +526,33 @@ before any commit. Covered by
 [`specs/landing-3d-experience`](../specs/landing-3d-experience/requirements.md),
 Requirement 2.
 
-### G5 — `/blog` and `/blog/[slug]` are `notFound()` stubs
+### G5 — `/blog` and `/blog/[slug]` are `notFound()` stubs — ✅ GONE (0023: the pages and `posts` code were deleted)
 
 Both call `notFound()` with no other body. The `posts` table, the `Post` domain
 type, `getPosts`/`getPostBySlug`, and `getListPosts`/`getPostById` all exist and
 are unreachable from any route.
 
-### G6 — Backup files are inside `tsconfig.json` include
+### G6 — Backup files are inside `tsconfig.json` include — ✅ FIXED 2026-12-20 (0023)
 
 `tsconfig.json` explicitly lists
 `src/components/Elements/ScrollSmooth/index.tsx.bak` and
 `src/app/(portfolio)/[username]/page.tsx.bak` in `include`. The second does not
 exist on `development`. Backup files should be deleted, not type-checked.
 
-### G7 — README is the unmodified `create-next-app` template
+### G7 — README is the unmodified `create-next-app` template — ✅ FIXED 2026-12-20 (0023)
 
 Zero project information, while the admin `SetupNotice`
 (`src/app/admin/layout.tsx`) tells the operator to find the "full walkthrough in
 README.md".
 
-### G8 — `vitest.config.ts` coverage `exclude` list is very wide
+### G8 — `vitest.config.ts` coverage `exclude` list is very wide — ✅ FIXED 2026-12-20 (0023)
 
 All of `src/components/Layouts/**`, `src/lib/admin/**`, `src/lib/supabase/**`,
 every `page.tsx`, and ~20 individual components are excluded. Reported coverage
 describes a small slice of the codebase. Several entries are duplicated
 (`MaskReveal`, `HeroMobile`, `HeroOverlay` appear twice).
 
-### G9 — Contact rate limiting is per-instance in-memory
+### G9 — Contact rate limiting is per-instance in-memory — ✅ FIXED IN CODE 2026-12-20 (0023, needs the env vars)
 
 `src/app/api/contact/route.ts` keeps `hits` in a module-level `Map`. On Vercel
 this resets per cold start and is not shared across instances. The code says so
@@ -844,7 +873,7 @@ and `requireAdmin()` the mutation-level one — neither was weakened.
 Removing it also removed an accident worth knowing about: see
 [G2](#g2--admin-navbar-links-to-pages-that-do-not-exist---mostly-fixed-2026-11-01).
 
-### G16 — Single-owner tables have no owner
+### G16 — Single-owner tables have no owner — ✅ FIXED IN CODE (0023; the tables drop with migration 0011)
 
 `posts` and `site_settings` have no `user_id`. In a many-user product their
 contents belong to nobody in particular:

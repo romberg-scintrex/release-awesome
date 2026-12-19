@@ -24,7 +24,7 @@ import { topicLabel } from "@/lib/contact-topics";
 
 const WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const MAX_PER_WINDOW = 5;
-const limiter = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_PER_WINDOW });
+const limiter = createRateLimiter({ name: "contact-ip", windowMs: WINDOW_MS, max: MAX_PER_WINDOW });
 
 /**
  * Second budget, keyed on the recipient rather than the sender.
@@ -36,6 +36,7 @@ const limiter = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_PER_WINDOW });
 const TENANT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const TENANT_MAX_PER_WINDOW = 20;
 const tenantLimiter = createRateLimiter({
+  name: "contact-tenant",
   windowMs: TENANT_WINDOW_MS,
   max: TENANT_MAX_PER_WINDOW,
 });
@@ -154,7 +155,7 @@ export async function POST(req: Request) {
 
   // 2) Rate limit
   const ip = clientIp(req);
-  if (limiter.limited(ip)) {
+  if (await limiter.limited(ip)) {
     return bad("Too many messages from this connection. Please try again later.", 429);
   }
 
@@ -182,7 +183,7 @@ export async function POST(req: Request) {
   }
 
   // 5) Per-recipient budget, so one tenant cannot be flooded from many IPs.
-  if (username && tenantLimiter.limited(normalizeUsername(username))) {
+  if (username && await tenantLimiter.limited(normalizeUsername(username))) {
     return bad("This portfolio has received too many messages. Please try again later.", 429);
   }
 

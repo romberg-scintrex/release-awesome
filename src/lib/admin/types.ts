@@ -1,4 +1,4 @@
-import type { ProjectCategory, GalleryItem, ToolKind } from '@/lib/types'
+import type { ProjectCategory, GalleryItem, ToolKind, ToolSurface } from '@/lib/types'
 
 export interface ProjectInput {
   slug: string;
@@ -66,10 +66,7 @@ export interface SettingsInput {
 /**
  * A per-tenant blog post, for the `blogs` table.
  *
- * `PostInput` below is for the legacy single-owner `posts` table and is NOT
- * interchangeable: `blogs` has no `tags`, no `featured` and no `sort_order`,
- * and names the summary field `summary` rather than `excerpt`. Unique on
- * `(user_id, slug)`, so a slug only collides within one tenant.
+ * Unique on `(user_id, slug)`, so a slug only collides within one tenant.
  */
 export interface BlogInput {
   slug: string;
@@ -79,19 +76,6 @@ export interface BlogInput {
   coverUrl: string | null;
   published: boolean;
   publishedAt: string | null;
-}
-
-export interface PostInput {
-  slug: string;
-  title: string;
-  excerpt: string;
-  content: string;
-  coverUrl: string | null;
-  tags: string[];
-  featured: boolean;
-  published: boolean;
-  publishedAt: string | null;
-  sortOrder: number;
 }
 
 export interface ToolInput {
@@ -104,6 +88,7 @@ export interface ToolInput {
   coverURL: string|null;
   gradient: string;
   kind: ToolKind;
+  surface: ToolSurface;
   componentKey: string | null;
   externalUrl: string | null;
   featured: boolean;

@@ -14,52 +14,39 @@ export default defineConfig({
       reporter: ["text", "lcov", "html"],
       reportsDirectory: "./coverage",
       include: ["src/**/*.{ts,tsx}"],
+      // What is excluded, and why. Everything not listed here counts, including
+      // the code that is not tested yet: that is the point of the number.
+      //
+      // Previously ~35 entries hid whole directories (src/lib/admin/**,
+      // src/components/Layouts/**, src/lib/supabase/**, every page.tsx) - the
+      // places the tenant-isolation and security logic lives - so the headline
+      // figure measured the easy part. Do not add a directory here to make the
+      // number go up; add a test.
       exclude: [
+        // Tests themselves and their support.
         "src/**/*.test.{ts,tsx}",
         "src/**/*.spec.{ts,tsx}",
         "src/__tests__/**",
+        // Type declarations only; nothing executes.
+        "src/lib/types.ts",
+        "src/lib/admin/types.ts",
+        "src/**/types.ts",
+        // Next.js file-convention entry points: thin composition roots with no
+        // logic of their own, exercised by `next build`. Logic they call is
+        // counted wherever it lives.
         "src/app/**/layout.tsx",
         "src/app/**/page.tsx",
         "src/app/**/not-found.tsx",
         "src/app/**/opengraph-image.tsx",
-        "src/app/**/robots.ts",
-        "src/app/**/sitemap.ts",
-        "src/components/Elements/Icons/**",
-        "src/components/Elements/Providers/**",
-        "src/components/Elements/Reveal/**",
-        "src/components/Elements/RevealText/**",
-        "src/components/Elements/GradientMesh/**",
-        "src/components/Elements/Turnstile/**",
-        "src/components/Elements/Badge/**",
-        "src/components/Elements/Field/**",
-        "src/components/Fragments/MaskReveal/**",
-        "src/components/Fragments/HeroMobile/**",
-        "src/components/Fragments/HeroOverlay/**",
-        "src/components/Fragments/SectionHeading/**",
-        "src/components/Fragments/ContactInfo/**",
-        "src/components/Fragments/ContactForm/**",
-        "src/components/Fragments/MaskReveal/**",
-        "src/components/Fragments/HeroMobile/**",
-        "src/components/Fragments/HeroOverlay/**",
-        "src/components/Elements/CustomCursor/**",
-        "src/components/Elements/ScrollSmooth/**",
-        "src/components/Elements/PageTransition/**",
-        "src/components/Elements/RouteProgress/**",
-        "src/components/Elements/ScrollTop/**",
-        "src/components/Layouts/**",
+        // WebGL / canvas code that jsdom cannot run (needs a real GPU context).
         "src/lib/fluid-simulation/**",
-        "src/lib/admin/**",
-        "src/lib/supabase/**",
-        "src/lib/api/**",
-        "src/lib/types.ts",
-        "src/lib/default.ts",
-        "src/middleware.ts",
+        "src/components/Fragments/MaskReveal/**",
       ],
     },
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
 });

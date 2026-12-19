@@ -15,7 +15,7 @@ import {
   type DeleteAccountResult,
 } from "@/lib/admin/delete-account";
 
-const limiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
+const limiter = createRateLimiter({ name: "delete-account", windowMs: 15 * 60 * 1000, max: 5 });
 
 /**
  * Permanently deletes the signed-in user's own account (ADR-023).

@@ -13,6 +13,9 @@
  * rather than quietly breaking one tenant.
  */
 export const ROOT_STATIC_SEGMENTS = [
+  // "about" and "blog" are no longer pages (the operator's pre-multi-tenant
+  // /about and /blog were deleted), but they stay reserved: a tenant must not
+  // be able to claim a name that used to be, and may again be, a platform page.
   "about",
   "admin",
   "api",
@@ -34,20 +37,11 @@ export function isTenantSegment(segment: string): boolean {
 
 // ─── Which chrome a path gets ───────────────────────────────────────────────
 
-/**
- * The owner's pre-multi-tenant pages. They are the operator's own portfolio at
- * the root, keep their legacy chrome, and are slated for deletion (task 6.4 of
- * specs/platform-homepage-signup). Nothing new belongs here.
- */
-const LEGACY_OWNER_SEGMENTS: readonly string[] = ["about", "blog"];
-
 export type RouteKind =
   /** The CMS: no public chrome, no footer. */
   | "cms"
   /** The platform itself: home, auth, legal, contact, releases. */
   | "platform"
-  /** The operator's legacy single-owner pages. */
-  | "legacy"
   /** A tenant portfolio, `/:username/...`. */
   | "tenant";
 
@@ -60,13 +54,12 @@ export function routeKind(pathname: string): RouteKind {
   const [first = "", second = ""] = pathname.split("/").filter(Boolean);
   if (first === "") return "platform";
   if (first === "admin") return "cms";
-  if (LEGACY_OWNER_SEGMENTS.includes(first)) return "legacy";
   if (!isTenantSegment(first)) return "platform";
   // /:username/admin is the CMS once it moves under the username (ADR-021).
   return second === "admin" ? "cms" : "tenant";
 }
 
-export type FooterKind = "none" | "platform" | "legacy-owner" | "tenant";
+export type FooterKind = "none" | "platform" | "tenant";
 
 /**
  * Which footer a path gets.
@@ -82,8 +75,6 @@ export function footerKind(pathname: string): FooterKind {
   switch (routeKind(pathname)) {
     case "cms":
       return "none";
-    case "legacy":
-      return "legacy-owner";
     case "tenant":
       return "tenant";
     case "platform":

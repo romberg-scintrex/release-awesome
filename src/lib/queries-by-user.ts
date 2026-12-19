@@ -3,6 +3,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Profile, ProfileStatus, BlogPost, Project, Testimonial, AboutScene, Tool, ToolKind } from "@/lib/types";
 import { isIndexable } from "@/lib/indexing";
+import { resolveSurface } from "@/lib/tool-surface";
 import { mapProjectRow, mapTestimonialRow, mapAboutSceneRow, type ProjectRow, type TestimonialRow, type AboutSceneRow } from "@/lib/queries";
 
 // ─── 4.1  ProfileRow + mapProfileRow ─────────────────────────────────────────
@@ -113,6 +114,7 @@ export interface ToolRow {
   cover_url: string | null;
   gradient: string;
   kind: ToolKind;
+  surface?: string | null;
   component_key: string | null;
   external_url: string | null;
   featured: boolean;
@@ -134,6 +136,7 @@ export function mapToolRow(r: ToolRow): Tool {
     coverURL: r.cover_url,
     gradient: r.gradient,
     kind: r.kind,
+    surface: resolveSurface(r),
     componentKey: r.component_key,
     externalUrl: r.external_url,
     featured: r.featured,
@@ -231,9 +234,13 @@ export const getProjectsByUsername = cache(async (username: string): Promise<Pro
   }
 });
 
-// ─── 4.4  getToolsByUsername ──────────────────────────────────────────────────
+// ─── 4.4  tools and tech stack ────────────────────────────────────────────────
+//
+// One table, two surfaces (G22, migration 0010). The rows are filtered in code
+// rather than in SQL on purpose: before 0010 is applied there is no `surface`
+// column to filter on, and `resolveSurface` infers it instead.
 
-export const getToolsByUsername = cache(async (username: string): Promise<Tool[]> => {
+const publishedToolRows = cache(async (username: string): Promise<Tool[]> => {
   if (!isSupabaseConfigured) return [];
   try {
     const profile = await getProfileByUsername(username);
@@ -245,13 +252,21 @@ export const getToolsByUsername = cache(async (username: string): Promise<Tool[]
       .eq("published", true)
       .order("sort_order", { ascending: true });
     if (error || !data) return [];
-    
-    // Perbaikan: Mapped menggunakan mapToolRow & ToolRow
     return data.map((r) => mapToolRow(r as ToolRow));
   } catch {
     return [];
   }
 });
+
+/** What visitors can use: the /:username/tools catalogue. Never the tech stack. */
+export const getToolsByUsername = cache(async (username: string): Promise<Tool[]> =>
+  (await publishedToolRows(username)).filter((t) => t.surface === "tool"),
+);
+
+/** The tech-stack marquee on /:username. Never the tools catalogue. */
+export const getStackByUsername = cache(async (username: string): Promise<Tool[]> =>
+  (await publishedToolRows(username)).filter((t) => t.surface === "stack"),
+);
 
 /**
  * One published tool of one tenant.
