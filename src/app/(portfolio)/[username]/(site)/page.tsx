@@ -4,7 +4,13 @@ import { HeroSection } from "@/components/Layouts/HeroSection";
 import { MarqueeTech } from "@/components/Layouts/MarqueeTech";
 import { WritingSliderSection } from "@/components/Layouts/WritingSliderSection";
 import { Testimonials } from "@/components/Layouts/Testimonials";
-import { SITE, jsonLdHtml } from "@/lib/utils";
+import { jsonLdHtml } from "@/lib/utils";
+import {
+  tenantDescription,
+  tenantHeadline,
+  tenantOpenGraph,
+  tenantUrl,
+} from "@/lib/tenant-meta";
 import { blogsToSlides, hasWebGlHero } from "@/lib/hero";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { 
@@ -27,17 +33,16 @@ export async function generateMetadata({
 
   if (!profile) return {};
 
-  const canonicalUrl = `${SITE.url}/${username}`;
+  const canonicalUrl = tenantUrl(username);
+  const title = tenantHeadline(profile);
+  const description = tenantDescription(profile);
 
   return {
-    title: `${profile.name} – ${profile.role}`,
-    description: profile.description,
+    // `absolute`: the layout's "%s - Name" template would repeat the name.
+    title: { absolute: title },
+    description,
     alternates: { canonical: canonicalUrl },
-    openGraph: {
-      title: `${profile.name} – ${profile.role}`,
-      description: profile.description,
-      url: canonicalUrl,
-    },
+    openGraph: tenantOpenGraph(profile, { url: canonicalUrl, title, description, type: "profile" }),
   };
 }
 
@@ -63,9 +68,9 @@ export default async function TenantHomePage({
   const profilePageLd = {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
-    "@id": `${SITE.url}/${username}/#profilepage`,
-    url: `${SITE.url}/${username}`,
-    mainEntity: { "@id": `${SITE.url}/${username}/#person` },
+    "@id": `${tenantUrl(username)}/#profilepage`,
+    url: tenantUrl(username),
+    mainEntity: { "@id": `${tenantUrl(username)}/#person` },
   };
 
   return (

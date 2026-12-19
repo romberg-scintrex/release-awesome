@@ -6,7 +6,8 @@ import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import { GradientMesh } from "@/components/Elements/GradientMesh";
 import { Reveal } from "@/components/Elements/Reveal";
-import { SITE } from "@/lib/utils";
+import { tenantOpenGraph, tenantUrl } from "@/lib/tenant-meta";
+import { safeHttpUrl } from "@/lib/safe-url";
 import { getProfileByUsername, getBlogByUsernameAndSlug } from "@/lib/queries-by-user";
 
 export const revalidate = 60;
@@ -23,15 +24,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const post = await getBlogByUsernameAndSlug(username, slug);
   if (!post) return {};
 
-  const title = `${post.title} – ${profile.name}`;
-  const canonicalUrl = `${SITE.url}/${username}/blog/${slug}`;
+  const canonicalUrl = tenantUrl(username, `/blog/${slug}`);
+  const description = post.summary || `${post.title} by ${profile.name}`;
 
   return {
-    title,
+    title: post.title,
+    description,
     openGraph: {
-      title,
-      description: post.summary,
-      url: canonicalUrl,
+      ...tenantOpenGraph(profile, {
+        url: canonicalUrl,
+        title: `${post.title} – ${profile.name}`,
+        description,
+        type: "article",
+      }),
+      ...(post.coverUrl && safeHttpUrl(post.coverUrl) ? { images: [{ url: safeHttpUrl(post.coverUrl)! }] } : {}),
     },
     alternates: {
       canonical: canonicalUrl,

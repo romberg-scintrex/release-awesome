@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { ToolEmbed } from "@/components/tools/ToolEmbed";
 import { isToolComponentKey } from "@/lib/tools/registry";
-import { SITE } from "@/lib/utils";
+import { tenantOpenGraph, tenantUrl } from "@/lib/tenant-meta";
 import { getProfileByUsername, getToolByUsernameAndSlug } from "@/lib/queries-by-user";
 
 export const revalidate = 60;
@@ -24,13 +24,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   ]);
   if (!profile || !tool) return {};
 
-  const title = `${tool.name} – ${profile.name}`;
-  const url = `${SITE.url}/${username}/tools/${tool.slug}`;
+  const url = tenantUrl(username, `/tools/${tool.slug}`);
+  const description = tool.tagline || tool.description || `${tool.name} by ${profile.name}`;
 
   return {
-    title,
-    description: tool.tagline || tool.description,
-    openGraph: { title, description: tool.tagline, url },
+    title: tool.name,
+    description,
+    openGraph: tenantOpenGraph(profile, { url, title: `${tool.name} – ${profile.name}`, description }),
     alternates: { canonical: url },
   };
 }

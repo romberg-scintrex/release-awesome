@@ -5,7 +5,15 @@ import { CommandPalette } from "@/components/Elements/CommandPalette";
 import { paletteContact } from "@/lib/palette";
 import { ProfileProvider } from "@/components/Elements/Providers/ProfileProvider";
 import { getProfileByUsername } from "@/lib/queries-by-user";
-import { SITE, jsonLdHtml } from "@/lib/utils";
+import { jsonLdHtml } from "@/lib/utils";
+import {
+  tenantDescription,
+  tenantHeadline,
+  tenantImage,
+  tenantOpenGraph,
+  tenantPersonLd,
+  tenantUrl,
+} from "@/lib/tenant-meta";
 
 interface ProfileLayoutProps {
   children: React.ReactNode;
@@ -23,42 +31,31 @@ export async function generateMetadata({ params }: ProfileLayoutProps): Promise<
   // the outside. Both arrive here as `null`.
   if (!profile) return {};
 
-  const title = `${profile.name} - ${profile.role ?? "Software Engineer"}`;
-  const description = profile.description || SITE.description;
-  const profileUrl = `${SITE.url}/${username}`;
-  const ogImage = profile.heroFrontURL ?? profile.aboutImageURL ?? `${SITE.url}/opengraph-image`;
+  const title = tenantHeadline(profile);
+  const description = tenantDescription(profile);
+  const profileUrl = tenantUrl(username);
+  const image = tenantImage(profile);
 
+  // `images` is left out when the tenant has none of their own, so the
+  // per-tenant generated card (opengraph-image.tsx) is used - never another
+  // owner's image. Page titles are short; the template adds the name.
   return {
     title: {
       default: title,
       template: `%s - ${profile.name}`,
     },
     description,
-    keywords: [
-      profile.name,
-      profile.shortName,
-      username,
-      `${profile.name} portfolio`,
-      profile.role ?? "Software Engineer",
-      profile.university ?? "",
-      profile.location ?? "",
-    ].filter(Boolean),
+    keywords: [profile.name, profile.shortName, username, profile.role, profile.university, profile.location]
+      .map((k) => k?.trim())
+      .filter(Boolean) as string[],
     authors: [{ name: profile.name, url: profileUrl }],
     creator: profile.name,
-    openGraph: {
-      type: "profile",
-      locale: "en_US",
-      url: profileUrl,
-      title,
-      description,
-      siteName: SITE.name,
-      images: [{ url: ogImage }],
-    },
+    openGraph: tenantOpenGraph(profile, { url: profileUrl, title, description, type: "profile" }),
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [ogImage],
+      ...(image ? { images: [image] } : {}),
     },
   };
 }
@@ -86,39 +83,7 @@ export default async function ProfileLayout({
     notFound();
   }
 
-  const profileUrl = `${SITE.url}/${username}`;
-
-  // ── JSON-LD Structured Data khusus untuk Profil ────────────────────────────
-  const personLd = {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    "@id": `${profileUrl}/#person`,
-    name: profile.name,
-    alternateName: profile.shortName,
-    url: profileUrl,
-    image: profile.heroFrontURL ?? profile.aboutImageURL ?? `${SITE.url}/opengraph-image`,
-    jobTitle: profile.role ?? "Software Engineer",
-    description: profile.description || SITE.description,
-    email: profile.email ? `mailto:${profile.email}` : undefined,
-    address: profile.location
-      ? {
-          "@type": "PostalAddress",
-          addressLocality: profile.location,
-        }
-      : undefined,
-    alumniOf: profile.university
-      ? {
-          "@type": "CollegeOrUniversity",
-          name: profile.university,
-        }
-      : undefined,
-    sameAs: [
-      profile.social?.github,
-      profile.social?.linkedin,
-      profile.social?.facebook,
-      profile.social?.instagram,
-    ].filter(Boolean),
-  };
+  const personLd = tenantPersonLd(profile);
 
   return (
     <>

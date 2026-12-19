@@ -12,7 +12,7 @@ import { SectionHeading } from "@/components/Fragments/SectionHeading";
 import { ContactForm } from "@/components/Fragments/ContactForm";
 import { ContactInfoView } from "@/components/Fragments/ContactInfo/ContactInfoView";
 import { getProfileByUsername } from "@/lib/queries-by-user";
-import { SITE } from "@/lib/utils";
+import { tenantHeadline, tenantOpenGraph, tenantUrl } from "@/lib/tenant-meta";
 
 export const revalidate = 60;
 
@@ -26,19 +26,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!profile) return {};
 
-  const url = `${SITE.url}/${username}/contact`;
-  const title = `Contact – ${profile.name}`;
-  const description = `Contact ${profile.name} – ${profile.role}`;
+  const url = tenantUrl(username, "/contact");
+  const description = `Contact ${tenantHeadline(profile)}`;
 
   return {
-    title,
+    title: "Contact",
     description,
     alternates: { canonical: url },
-    openGraph: {
-      title: `Contact ${profile.name}`,
-      description,
-      url,
-    },
+    openGraph: tenantOpenGraph(profile, { url, title: `Contact ${profile.name}`, description }),
   };
 }
 

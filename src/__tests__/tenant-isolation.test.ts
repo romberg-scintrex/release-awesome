@@ -27,6 +27,7 @@ const TENANT_SURFACE = [
   ...walk("src/components/Elements/CommandPalette"),
   "src/lib/hero.ts",
   "src/lib/palette.ts",
+  "src/lib/tenant-meta.ts",
 ];
 
 // Symbols and assets that are the owner's, not the platform's or the tenant's.
@@ -39,6 +40,9 @@ const FORBIDDEN: [string, RegExp][] = [
   ["the owner's hero photographs", /\/images\/p[23]\./],
   ["the owner's CV", /["'`]\/cv\.pdf["'`]/],
   ["the owner's handle", /dimasyudhana|Gregorius/i],
+  // SITE is the operator's personal identity (name, role, email, links). The
+  // platform's own name and URL are PLATFORM; a tenant must never read SITE.
+  ["SITE (the owner's identity constants)", /\bSITE\b/],
 ];
 
 describe("tenant surface is free of the owner's identity", () => {

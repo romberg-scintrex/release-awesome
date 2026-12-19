@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { SectionHeading } from "@/components/Fragments/SectionHeading";
 import { GradientMesh } from "@/components/Elements/GradientMesh";
 import { ToolsGrid } from "@/components/Layouts/ToolsGrid";
-import { SITE } from "@/lib/utils";
+import { tenantOpenGraph, tenantUrl } from "@/lib/tenant-meta";
 import { getProfileByUsername, getToolsByUsername } from "@/lib/queries-by-user";
 
 export const revalidate = 60;
@@ -17,14 +17,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // indistinguishable. See G12 and the layout's generateMetadata.
   if (!profile) return {};
 
-  const title = `${profile.name} – Tools`;
   const description = `Small browser tools published by ${profile.name}.`;
-  const url = `${SITE.url}/${username}/tools`;
+  const url = tenantUrl(username, "/tools");
 
   return {
-    title,
+    title: "Tools",
     description,
-    openGraph: { title, description, url },
+    openGraph: tenantOpenGraph(profile, { url, title: `Tools – ${profile.name}`, description }),
     alternates: { canonical: url },
   };
 }

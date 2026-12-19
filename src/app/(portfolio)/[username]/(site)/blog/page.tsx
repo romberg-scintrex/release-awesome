@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { SectionHeading } from "@/components/Fragments/SectionHeading";
 import { GradientMesh } from "@/components/Elements/GradientMesh";
 import { Reveal, RevealStagger, RevealItem } from "@/components/Elements/Reveal";
-import { SITE } from "@/lib/utils";
+import { tenantOpenGraph, tenantUrl } from "@/lib/tenant-meta";
 import { getProfileByUsername, getBlogsByUsername } from "@/lib/queries-by-user";
 
 export const revalidate = 60;
@@ -15,18 +15,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const profile = await getProfileByUsername(username);
   if (!profile) return {};
 
-  const title = `${profile.name} – Blog`;
   const description = `Blog posts by ${profile.name}`;
-  const url = `${SITE.url}/${username}/blog`;
+  const url = tenantUrl(username, "/blog");
 
   return {
-    title,
+    title: "Blog",
     description,
-    openGraph: {
-      title,
-      description,
-      url,
-    },
+    openGraph: tenantOpenGraph(profile, { url, title: `Blog – ${profile.name}`, description }),
     alternates: {
       canonical: url,
     },
