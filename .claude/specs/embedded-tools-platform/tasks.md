@@ -14,7 +14,7 @@ completeness test from the first commit.
     - **Baseline recorded 2026-11-01** on `development` @ `efa8456`: typecheck clean · lint 0 errors / 8 warnings · **10 test files, 147 tests passing** · `next build` succeeds · `.next/static/chunks` = 2.2 MB raw, 602.1 KB gzipped across 30 chunks
     - Cause was confirmed as pure `node_modules` desync: `npm install` changed neither `package.json` nor `package-lock.json`
     - Note: `next build` in Next.js 16 no longer prints per-route JS size, so bundle deltas must be measured from `.next/static/chunks`
-  - [ ] 0.2 Confirm the CSP deferral decision
+  - [x] 0.2 Confirm the CSP deferral decision
     - Read `design.md` §D1. If the decision to defer `ocr` and `background-remover` is being overturned, **stop**: that needs a CSP change, a self-hosted-asset plan, and a new ADR superseding ADR-010, none of which is in this task list
     - _Requirements: 5.1, 5.3, 5.4_
 
@@ -69,9 +69,9 @@ completeness test from the first commit.
     - Validate `component_key` with `isToolComponentKey()` before passing it to `ToolEmbed`
     - _Requirements: 1.5, 3.2, 3.3, 3.5, 3.6, 3.7, 3.8, 3.9_
     - Needed a read that did not exist: **`getToolByUsernameAndSlug()`**. `tools` is unique on `(user_id, slug)`, not on `slug` alone, so the existing single-owner `getToolBySlug()` would have returned **a different tenant's tool** for the same slug.
-    - It resolves through `getProfileByUsername`, so the approval gate applies for free.
+    - It resolves through `getProfileByUsername`, so the suspension gate applies for free.
     - An `external` tool `notFound()`s here: the index links straight out, so reaching this URL means a stale link or a hand-typed slug.
-    - `generateMetadata` returns `{}` when either lookup fails, keeping an unapproved tenant indistinguishable from an unknown one.
+    - `generateMetadata` returns `{}` when either lookup fails, keeping a suspended tenant indistinguishable from an unknown one.
 
 - [x] 4. The nine tools
   - Each: `"use client"`, browser-only, inline error messages, keyboard-operable, labelled controls, project token styling, plus a co-located test with one valid and one malformed input.

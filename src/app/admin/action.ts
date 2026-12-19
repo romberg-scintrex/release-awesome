@@ -100,10 +100,12 @@ export async function reorderEntities(
   return { ok: true };
 }
 
+/**
+ * The legacy single-owner `posts` table, reachable only through
+ * reorderEntities' "posts" kind. The root /blog routes it used to bust were
+ * removed with ADR-015, so only the admin list is left to revalidate.
+ */
 function revalidatePosts() {
-  revalidatePath("/");
-  revalidatePath("/blog");
-  revalidatePath("/blog/[slug]", "page");
   revalidatePath("/admin/blog");
 }
 

@@ -1,5 +1,16 @@
 # Tasks — Platform Homepage & Signup
 
+> **⚠️ Partly superseded 2026-12-19.** The approval model in this spec —
+> `pending`/`approved`/`rejected`, `PendingNotice`, the anonymous-RLS narrowing,
+> and manual approval in the dashboard — is replaced by
+> [ADR-020](../../steering/decisions.md#adr-020--open-registration-instant-publication-no-review)
+> and [`specs/instant-tenant-portfolio`](../instant-tenant-portfolio/requirements.md).
+> Everything else here (homepage, username policy, sign-in relocation, Casbin
+> removal, tenant-correct contact delivery) **stands**. Where this document and
+> ADR-020 disagree, ADR-020 wins. The tasks below are left as the record of what
+> was built; the ones that built approval are marked ~~struck~~ and are undone by
+> `instant-tenant-portfolio` tasks 1–3.
+
 Strict order: merge `0010` → database → shared username module → registration →
 approval gating → root surface → Casbin removal → contact → verification.
 
@@ -25,10 +36,26 @@ irreversible in effect — the owner's content must already be reachable at
     - **`npm install` is required again after the merge.** `0010` brings `casbin` into `package.json`, and typecheck fails with `TS2307: Cannot find module 'casbin'` until it is installed — even though task 7 deletes it. This is the second time a `node_modules` desync has looked like a code defect; re-run `npm install` after any branch operation
     - The ninth lint warning arrives with `0010`: `@next/next/no-img-element` at `src/app/(portfolio)/[username]/blog/page.tsx:77`. Pre-existing in merged code, not introduced here
     - _Requirements: 9.7_
-  - [ ] 0.3 Verify `/dimasyudhana` serves the owner's portfolio
+  - [x] 0.3 Verify `/dimasyudhana` serves the owner's portfolio
     - Run `0005_multi_tenant.sql` against a real Supabase project and confirm the `site_settings` → `profiles` migration populated the owner row
     - **This is the precondition for task 6.** Deleting `/about` before the tenant route works means the content is simply gone
     - _Requirements: 2.6_
+    - **Verified 2026-11-01 against the live Supabase project**, after the operator applied `0005` and `0006`. Read-only checks with the **anon** key, which is exactly what an anonymous visitor sees:
+      - `reserved_usernames`: **31 rows**, every critical root segment present
+      - `profiles.status` exists; `/dimasyudhana` is `approved`; **no non-approved row reaches anon**
+      - `casbin_rule`: **404** — dropped
+      - **`user_id` backfilled on all 21 pre-existing rows** — 15 tools, 3 testimonials, 3 about_scenes — zero nulls, every one pointing at the owner's profile. `projects` and `blogs` are empty, so the backfill is untested there.
+      - `site_settings` still present, as `0005` intends for rollback
+    - Then a production build served on a spare port, every route checked:
+      | route | result |
+      |---|---|
+      | `/` | 200, platform homepage, **showcase links to `/dimasyudhana`** |
+      | `/dimasyudhana` + `/about` `/contact` `/blog` `/tools` | 200, owner's real data |
+      | `/nosuchuser` | 404, title falls back to the platform's — no tenant data leaked |
+      | `/admin` | 307 → `/login?redirect=%2Fadmin` |
+      | `/admin/login` | 308 → `/login` |
+      | `/about`, `/contact` | 200 at the time — the owner's legacy pages, deleted by 6.4 |
+    - **Task 6.4 was therefore unblocked, and is now done.**
   - [x] 0.4 Confirm existing object names before writing the migration
     - The index to drop in D2, and the exact anon policy names on `profiles`, `projects`, `testimonials`, `about_scenes`, `blogs`
     - `0006` drops and recreates them; a wrong name means a silently-surviving permissive policy
@@ -55,7 +82,7 @@ irreversible in effect — the owner's content must already be reachable at
     - Insert with `status = 'pending'`
     - Replace the unique index with one on `lower(username)`
     - _Requirements: 3.1, 3.2, 3.5, 3.7, 3.8, 5.2_
-  - [x] 1.5 Narrow anonymous RLS to approved profiles
+  - [x] 1.5 Narrow anonymous RLS to approved profiles — _the narrowing stays; the meaning of `approved` becomes “not suspended”_
     - `profiles`: anon select `using (status = 'approved')`
     - `projects`, `testimonials`, `about_scenes`, `blogs`: anon select requires `published = true` **and** an `exists` join proving the owner is approved
     - Use the real policy names from task 0.4
@@ -166,7 +193,7 @@ irreversible in effect — the owner's content must already be reachable at
     - 10 tests in `src/lib/supabase/middleware.test.ts` pin the exact targets, including that an anonymous `/admin/login` passes through, that no extra parameter leaks into the login URL, and that the auth server is never called when Supabase is unconfigured.
     - **`SiteFrame` now renders `/login` and `/register` bare**, as it already did for `/admin`. They are self-contained pages that link only to each other, so the public navbar, footer, custom cursor, smooth scroll and command palette would all have been weight with nothing to do.
 
-- [x] 5. Approval gating
+- [x] 5. ~~Approval gating~~ — **superseded 2026-12-19, undone by instant-tenant-portfolio tasks 1–3**
   - [x] 5.1 Build `PendingNotice`
     - States the current status and what happens next; does not block the CMS
     - _Requirements: 5.8, 5.9_
@@ -249,7 +276,7 @@ Also worth knowing before editing the file:
     - As with P2 and P3, the RLS half of this claim is database-level and waits on task 1.7. What is proven here is that the application layer refuses everything but `approved`, which is the half that survives a misconfigured policy.
     - React.cache memoises per argument, so each case uses a fresh username; reusing one silently returns the first result.
 
-- [ ] 6. Root surface — *6.1–6.3 and 6.5 done; **6.4 held on task 0.3***
+- [x] 6. Root surface — *all of 6.1–6.5 done*
   - [x] 6.1 Build `PlatformHome`
     - Value proposition, primary CTA to `/register`, secondary to `/login`, at least one concrete example of a produced portfolio
     - One `<h1>`; CSS custom properties, not hardcoded colours; light and dark verified
@@ -260,7 +287,7 @@ Also worth knowing before editing the file:
     - Renders `PlatformHome`; **drops** `getSettings`, `getTestimonials`, `getTools`, both hero preloads, and the `ProfilePage` JSON-LD
     - Keep `export const revalidate = 60`
     - _Requirements: 1.1, 1.4, 1.5, 1.6_
-    - **`/` no longer serves the owner's portfolio.** `/about` and `/contact` still do and are untouched, but the root navbar no longer links to them — they are orphaned-but-live until task 6.4 removes them. That intermediate state is intended, not an oversight.
+    - **`/` no longer serves the owner's portfolio.** `/about` and `/contact` kept serving it, orphaned-but-live, until task 6.4 removed them; that intermediate state was intended, not an oversight.
   - [x] 6.3 De-personalise the root layout
     - Title template, `description`, `openGraph`, `twitter` describe the platform
     - Remove the `keywords` array and the `Person` JSON-LD; keep `WebSite`
@@ -269,11 +296,15 @@ Also worth knowing before editing the file:
     - ⚠️ **Needs a product decision: the platform has no name.** `PLATFORM` in `src/lib/utils.ts` carries the placeholder `"Portfolio Platform"` for the title template, description, OpenGraph, Twitter and the `WebSite` JSON-LD. Every string in that constant is meant to be replaced; naming the product is not an implementation detail.
     - `SITE` stays as the primary owner's identity, still used by seed data and the owner's own pages. Removing `personLd` left it unused *in the layout*, which surfaced as a lint warning — the import is gone.
     - The `WebSite` block lives in the layout only. An earlier draft also emitted one from `page.tsx`, which would have been duplicate structured data under the same `@id`.
-  - [ ] 6.4 Delete the owner's root routes
+  - [x] 6.4 Delete the owner's root routes
     - `src/app/about/`, `src/app/contact/`, `src/app/blog/`, `src/app/blog/[slug]/`
     - **Only after task 0.3 confirmed `/dimasyudhana/*` serves that content**
     - Do **not** delete `opengraph-image.tsx`, `not-found.tsx`, or `api/contact/route.ts`
     - _Requirements: 2.1, 2.6, 2.8_
+    - Deleted with `git rm -r`; the build's route table now shows no root `/about`, `/contact` or `/blog`, and `favicon.ico`, `layout.tsx`, `not-found.tsx`, `opengraph-image.tsx` and `page.tsx` survive as Requirement 2.8 demands.
+    - **Deleting the routes was the small half.** They were the last callers of the single-owner read layer, and four live references would have shipped as 404s: `CommandPalette`'s About and Contact entries, `PendingNotice`'s `/contact` link, `revalidatePosts()`'s `/blog` paths, and the `button_url: "/contact"` in `default.ts`'s seed. All removed; `middleware.test.ts` no longer uses `/about` as its public-route example, and the palette tests were retargeted from About/Contact to Sign in/Create your portfolio.
+    - The palette **lost** those two entries rather than gaining tenant-aware ones: it has no username to build `/:username/about` with. That is Requirement 3.13 of `specs/embedded-tools-platform`, still open.
+    - `getAboutScenes`, `getPosts`, `getPostBySlug`, `getFeaturedPosts`, `getTools`, `getFeaturedTools` and `seedAboutScenes` are now unreferenced. Left in place — see [G23](../../steering/current-state.md). Gate after: typecheck, lint (9 baseline warnings), 417 tests, build all green.
     - **Deliberately not done.** Its own precondition is unmet: task 0.3 has not confirmed that `/dimasyudhana/*` serves this content, and [G17](../../steering/current-state.md#g1--apinotify-does-not-exist) means the migrations have never been applied, so the tenant surface is currently dark. Deleting these routes now would simply remove the owner's about and contact pages from the site.
     - Unblock by applying `0005` then `0006` and confirming `/dimasyudhana/about` and `/dimasyudhana/contact` render. Then this is a one-commit deletion.
   - [x] 6.5 Update navigation
@@ -357,7 +388,8 @@ Also worth knowing before editing the file:
     - _Requirements: 9.6, P6_
     - **The mechanical half is done.** `src/lib/routes.test.ts` asserts every root static segment is present in `reserved_usernames`, so no username that would shadow one can be allocated; the build manifest confirms all 23 routes resolve.
     - What needs a database is the live half: register a tenant, then confirm the platform paths still win. Static-beats-dynamic is documented Next.js behaviour, so this is a confirmation rather than an open question.
-  - [ ] 9.4 Manual: approval lifecycle
+    - **Confirmed 2026-11-01 with a real tenant present.** `/`, `/register`, `/login`, `/admin`, `/admin/login`, `/about` and `/contact` all resolved to their platform pages while `/dimasyudhana` resolved as a tenant, so the static segments do win. What remains is only the hostile-username half, which is task 9.2 — and that cannot be done against a **production** database, since it would create real `auth.users` rows that nobody can take back.
+  - [ ] 9.4 ~~Manual: approval lifecycle~~ — superseded; replaced by instant-tenant-portfolio 11.2–11.3
     - Register → `/admin` shows `PendingNotice`, portfolio 404s → approve → portfolio live → set `rejected` → portfolio 404s again, sign-in still works
     - _Requirements: 5.3, 5.7, 5.8_
   - [x] 9.5 Update steering docs in the same change

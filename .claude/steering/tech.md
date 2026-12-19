@@ -11,7 +11,9 @@ Read before writing code. Baseline: branch `development`.
 | Language | TypeScript | `^5` | `strict: true`. No `any` without a written justification |
 | Styling | Tailwind CSS | `4.3.3` | via `@tailwindcss/postcss`; JS config loaded by `@config` |
 | Database / Auth / Storage | Supabase | `@supabase/ssr ^0.12.4` | Postgres + RLS |
-| Email | Resend | `^6.18.1` | contact form only |
+| Email | Resend | `^6.18.1` | contact form; **job digests (planned)** |
+| AI | Anthropic Claude via the official SDK | not installed | **planned**, job recommendations only. Smallest suitable model for extraction/scoring; check the `claude-api` skill for current model IDs before pinning one |
+| Scheduling | Vercel Cron → route handlers | not configured | **planned**; frequency is plan-dependent, verify |
 | CAPTCHA | Cloudflare Turnstile | — | server-verified |
 | 3D | Three.js | `^0.185.1` | hand-written `FluidSimulation` class, no React wrapper |
 | Animation | Framer Motion, GSAP, Lenis | `^12.43`, `^3.15`, `^1.3.25` | three animation systems coexist — see [decisions.md ADR-009](./decisions.md#adr-009--three-animation-libraries-coexist) |
@@ -256,6 +258,13 @@ CONTACT_FROM_EMAIL=
 NEXT_PUBLIC_TURNSTILE_SITE_KEY=
 TURNSTILE_SECRET_KEY=
 
+# Job recommendations — planned (specs/job-recommendations). All server-only.
+ANTHROPIC_API_KEY=
+CRON_SECRET=                      # bearer for /api/jobs/{crawl,match,digest}
+JOBS_AI_DAILY_TOKEN_BUDGET=       # hard cap; scoring degrades to keywords when spent
+JOBS_CRAWL_USER_AGENT=            # honest UA incl. a contact URL
+JOBS_UNSUBSCRIBE_SECRET=          # signs one-click unsubscribe tokens
+
 # Notifications — documented, NOT wired on development
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
@@ -271,6 +280,7 @@ Degradation matrix:
 |---------|--------|
 | Supabase vars | Public site runs on seed data; admin shows `SetupNotice` |
 | Resend vars | `POST /api/contact` returns 500 with a configured-yet message |
+| `ANTHROPIC_API_KEY` / `CRON_SECRET` | job recommendations stay disabled; the Jobs page says so; nothing else is affected |
 | `TURNSTILE_SECRET_KEY` | CAPTCHA skipped with a `console.warn` — **except** in production with a site key set, where it fails closed |
 | `NEXT_PUBLIC_SITE_URL` | Falls back to `https://release-awesome.vercel.app` |
 

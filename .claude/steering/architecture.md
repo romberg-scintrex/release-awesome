@@ -1,6 +1,6 @@
 # Architecture
 
-Baseline: branch `development`, HEAD `efa8456`. Diagrams follow the
+Baseline: branch `development` at `efa8456` for the *as-is* half; the *target* half was rewritten 2026-12-19 for ADR-020/021. Diagrams follow the
 [C4 model](https://c4model.com): Context → Container → Component → Code, then
 runtime flows and the invariants that hold across all of them.
 
@@ -40,7 +40,7 @@ flowchart TB
   app -->|"loads webfonts at build"| fonts
 ```
 
-**Notable absences.** No payment provider, no third-party CMS, no queue, no
+**Notable absences.** No payment provider, no third-party CMS, no queue (the job-recommendation spec introduces cron-driven batches, not a queue), no
 cache layer beyond Next.js ISR, no error-reporting service. The Telegram
 notification channel is documented in `.env.local.example` but **not wired on
 `development`**.
@@ -514,6 +514,11 @@ flowchart TB
 | `jsonLdHtml()` | `src/lib/utils.ts` | `</script>` breakout from admin-authored JSON-LD |
 | Honeypot + rate limit + Turnstile | `src/app/api/contact/route.ts` | Spam, automated abuse |
 
+**The service-role key has four legitimate consumers**: contact delivery
+(`auth.users.email`), the username `taken` check, `deleteOwnAccount`, and the
+job-recommendation cron handlers (which have no user session).
+It never reaches a client component.
+
 **`NEXT_PUBLIC_*` is a public boundary.** Those values are inlined into the
 client bundle at build time. `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, and
 `TURNSTILE_SECRET_KEY` must never carry that prefix.
@@ -642,23 +647,23 @@ flowchart TB
   prospect["Prospective user<br/><i>anonymous</i>"]
   tenant["Registered tenant<br/><i>authenticated, many</i>"]
   reader["Portfolio visitor<br/><i>anonymous</i>"]
-  operator["Operator<br/><i>approves signups</i>"]
+  operator["Operator<br/><i>takes down abuse</i>"]
 
   subgraph sys["next-0000 — Portfolio Platform"]
     plat["Platform surface<br/><i>homepage, register, login</i>"]
-    cms["Tenant CMS<br/><i>/admin, per-user</i>"]
+    cms["Tenant CMS<br/><i>/:username/admin, per-user</i>"]
     folio["Tenant portfolios<br/><i>/:username</i>"]
   end
 
   supabase["Supabase<br/><i>Postgres + Auth + Storage</i>"]
-  dash["Supabase Dashboard<br/><i>approval, moderation</i>"]
+  dash["Supabase Dashboard<br/><i>takedown of abuse</i>"]
   resend["Resend"]
   turnstile["Cloudflare Turnstile"]
 
   prospect -->|"registers"| plat
-  tenant -->|"signs in, edits own content"| cms
+  tenant -->|"registers, lands in own /:username/admin, edits own content"| cms
   reader -->|"reads a portfolio, sends a message"| folio
-  operator -->|"flips profiles.status"| dash --> supabase
+  operator -->|"suspends abusive profiles"| dash --> supabase
 
   plat --> supabase
   cms --> supabase
@@ -667,9 +672,10 @@ flowchart TB
   folio -->|"contact form, to the TENANT's address"| resend
 ```
 
-The operator acts **outside the application**, in the Supabase dashboard. That
-is deliberate — [ADR-016](./decisions.md#adr-016--waitlist-with-manual-approval)
-and [ADR-017](./decisions.md#adr-017--all-users-are-equal-tenants-no-platform-admin-role).
+The operator acts **outside the application**, in the Supabase dashboard, and only
+to remove abuse — there is no signup approval
+([ADR-020](./decisions.md#adr-020--open-registration-instant-publication-no-review),
+[ADR-017](./decisions.md#adr-017--all-users-are-equal-tenants-no-platform-admin-role)).
 
 ## L2 — Routing topology
 
@@ -682,23 +688,24 @@ flowchart TB
     root["/<br/><i>platform homepage</i>"]
     reg["/register"]
     login["/login"]
-    adm["/admin/*<br/><i>tenant CMS</i>"]
+    adm["/admin<br/><i>entry: redirects to /:username/admin</i>"]
     api["/api/*"]
   end
 
   subgraph dynamic["Dynamic segment — resolved SECOND"]
-    grp["(portfolio)/[username]/*<br/><i>route group, invisible in the URL</i>"]
+    grp["(portfolio)/[username]/*<br/><i>portfolio</i>"]
+    tadm["(portfolio)/[username]/admin/*<br/><i>CMS, session must own :username</i>"]
   end
 
   resolve["getProfileByUsername"]
-  gate{"status = approved?"}
+  gate{"profile exists<br/>and not suspended?"}
   live["render portfolio"]
   nf["notFound"]
 
   req --> proxy --> static
   proxy --> dynamic --> resolve --> gate
   gate -->|"yes"| live
-  gate -->|"no, or no row"| nf
+  gate -->|"no row, or suspended"| nf
 ```
 
 **This precedence is the source of [G14](./current-state.md#g1--apinotify-does-not-exist).**
@@ -738,10 +745,10 @@ sequenceDiagram
   L->>Q: getProfileByUsername "dimasyudhana"
   Q->>DB: select profiles where username = $1, anon client
   DB-->>Q: row or null
-  alt no row, or status != approved
+  alt no row, or status = suspended
     Q-->>L: null
     L-->>B: notFound, no title, no OG, no canonical
-  else approved
+  else live
     Q-->>L: Profile
     L->>Q: getBlogsByUsername
     Q->>DB: select blogs where user_id = $1 and published = true
@@ -752,38 +759,58 @@ sequenceDiagram
 ```
 
 `getProfileByUsername` is wrapped in `React.cache()`, so the layout, the page,
-and `generateMetadata` share one lookup. **The `status = approved` check does
-not exist yet** — `profiles.status` is added by
-[`specs/platform-homepage-signup`](../specs/platform-homepage-signup/design.md).
+and `generateMetadata` share one lookup. The status check it performs is
+`approved`-only today and, after `0007`, means *not suspended* — see
+[ADR-020](./decisions.md#adr-020--open-registration-instant-publication-no-review).
+
+**The profile this lookup returns is the single source for the page's chrome.**
+The navbar, footer, command palette and hero must receive it, not read the
+root's `getSettings()` — see [Chrome must be tenant-scoped](#chrome-must-be-tenant-scoped).
 
 ## Registration
 
 ```mermaid
 sequenceDiagram
   participant V as Visitor
-  participant R as /register
+  participant R as /api/register
   participant T as Turnstile
   participant A as Supabase Auth
   participant TR as handle_new_user
-  participant O as Operator
+  participant AD as /:username/admin
 
-  V->>R: username, email, password
-  R->>R: client-side format + reserved-word check
+  V->>R: username, email, password, consent=true, version
+  R->>R: honeypot, rate limit, consent present, format + reserved + taken
   R->>T: verify token
   T-->>R: ok
-  R->>A: signUp with raw_user_meta_data.username
+  R->>A: signUp with raw_user_meta_data { username, consent, consent_version }
   A->>TR: trigger on insert into auth.users
-  TR->>TR: sanitise, lowercase, reject reserved, resolve collisions
-  TR->>TR: insert profiles row, status = pending
-  A-->>V: session
-  V->>V: /admin shows "awaiting approval"
-  O->>O: Supabase dashboard, status = approved
-  Note over V: portfolio now live at /:username
+  TR->>TR: REQUIRE consent, sanitise, lowercase, reject reserved, resolve collisions
+  TR->>TR: insert profiles row, status = approved, consented_at = now()
+  A-->>R: user + session  (requires Confirm email OFF)
+  R-->>V: ok, username
+  V->>AD: router.push /{username}/admin
+  Note over V,AD: portfolio is already live at /{username}
 ```
 
 The trigger is the **authoritative** validator; the form's check exists only to
 give a fast, readable error. A trigger that rejects must surface a usable
 message, because `signUp` will fail with whatever the trigger raises.
+
+**The response carries the username** so the client can navigate to
+`/{username}/admin` without a second round trip. The username the server stored
+is authoritative (the trigger may have sanitised it), so the client must use the
+one the server returns, not the one it typed.
+
+**The route is not the only door.** The anon key is public, so a client can call
+`auth.signUp` directly and skip the honeypot, rate limit, Turnstile and consent
+checkbox ([G38](./current-state.md#consent-privacy-and-deletion--2026-12-20)). The
+trigger therefore rejects any signup whose metadata lacks `consent = true` and a
+version (`CONSENT_REQUIRED`), exactly as it rejects a reserved username. Enabling
+Supabase's own CAPTCHA protection closes the rest of that door.
+
+If Supabase returns a user but **no session**, email confirmation is on and the
+flow cannot satisfy ADR-020. The route's `confirmEmail: true` branch is an
+operator-misconfiguration signal, not a feature.
 
 ## Tenant isolation
 
@@ -824,12 +851,167 @@ flowchart TB
 | Tenant B overwrites A's media | storage RLS restricts writes to `{auth.uid()}/` | storage policy |
 | A's metadata leaks onto B's page | every tenant page builds its own title, OG, canonical | per-page `generateMetadata` |
 | Tenant content breaks out of JSON-LD | `jsonLdHtml()` escapes `<` | `src/lib/utils.ts` |
-| A's visitor mail reaches the operator | **no control — open defect** | [G11](./current-state.md#g1--apinotify-does-not-exist) |
+| A's visitor mail reaches the operator | tenant's verified `auth.users.email` | ✅ closed — G11 |
+| Tenant B opens `/A/admin` | proxy needs a session; admin layout compares path to session and redirects B to `/B/admin`; **data layer ignores the URL** | **not yet** — [ADR-021](./decisions.md#adr-021--the-admin-panel-lives-under-the-tenants-own-path) |
+| A's name, email or photo shown on B's page | chrome and metadata read the route's `Profile`, with no owner fallback | **not yet** — G24–G27 |
 
 **Isolation is a property of the query layer, not of the UI.** A tenant page
 that fetches without a `user_id` scope is a leak even if it renders correctly,
 because RLS for an `anon` client only filters `published` — it has no
 `auth.uid()` to compare against.
+
+## Chrome must be tenant-scoped
+
+**The current structure cannot satisfy this, and that is the defect behind
+[G24](./current-state.md#direction-change--2026-12-19-self-service-instant-per-username).**
+
+```mermaid
+flowchart TB
+  root["app/layout.tsx<br/>getSettings() = OWNER's site_settings"]
+  sf["SiteFrame<br/><i>Navbar, Footer, CommandPalette</i><br/>useProfile() -> undefined"]
+  ul["[username]/layout.tsx<br/>getProfileByUsername()"]
+  pp["ProfileProvider"]
+  pg["page + hero"]
+
+  root --> sf --> ul --> pp --> pg
+```
+
+`SiteFrame` sits **above** `ProfileProvider`, so the chrome it renders can never
+see the tenant. React context flows down, not up. Every `profile?.x ?? settings.x`
+fallback in `Footer`, `CommandPalette` and the hero then resolves to the owner.
+
+Two structurally sound fixes; the spec picks the first:
+
+1. **Move the chrome into the tenant layout.** The root layout renders only
+   `ThemeProvider` and platform-agnostic wrappers; `SiteFrame`'s navbar/footer
+   move to `[username]/layout.tsx`, where the profile is in scope and can be
+   passed as a **prop**. Platform pages get their own small chrome. `SettingsProvider`
+   and the root `getSettings()` call are deleted. This is also what ADR-015
+   implies: the root belongs to the platform, not to a person's `site_settings`.
+2. **Keep `SiteFrame` at the root and hoist the lookup.** Resolve the username
+   from the pathname in a Server Component above it. More moving parts, and the
+   root layout would then perform a tenant lookup for every request, including
+   platform pages.
+
+Whichever is chosen, the rule is: **a component that renders on a tenant route
+takes the tenant's `Profile` as a prop and has no fallback to `SiteSettings`.**
+Empty profile fields render as empty states or are omitted. `TEXT_LINE1`,
+`TEXT_LINE2`, `ROLES`, `defaultSlides` and the `/images/p2.avif` / `p3.webp`
+fallbacks are removed from the tenant path.
+
+## The admin path
+
+```mermaid
+sequenceDiagram
+  participant B as Browser (Bob)
+  participant P as proxy.ts
+  participant L as [username]/admin/layout.tsx
+  participant DB as Supabase
+
+  B->>P: GET /alice/admin/projects
+  P->>P: no session? -> 302 /login?redirect=...
+  P->>L: forward (session present)
+  L->>DB: getUser(), own profile
+  DB-->>L: Bob, username = bob
+  alt path username != own username
+    L-->>B: 302 /bob/admin/projects
+  else path username unknown
+    L-->>B: notFound
+  else match
+    L-->>B: render Bob's panel
+  end
+  Note over L,DB: every query in the panel is scoped by auth.getUser().id and RLS,<br/>never by the URL - so the redirect above is UX, not the boundary
+```
+
+`/admin` and `/login` stay as entry points. After sign-in, `safeInternalPath`'s
+fallback becomes `/{own-username}/admin` instead of the literal `/admin`.
+
+## Account deletion
+
+```mermaid
+sequenceDiagram
+  participant U as Signed-in tenant
+  participant D as Delete dialog (client)
+  participant SA as deleteOwnAccount (Server Action)
+  participant S as Supabase Storage
+  participant A as Supabase Auth (service role)
+  participant DB as Postgres
+
+  U->>D: types own username + password
+  D->>SA: { confirmUsername, password }  — no account id
+  SA->>SA: getUser() → uid; profile.username === confirmUsername ?
+  SA->>A: re-auth: signInWithPassword on a throwaway client
+  SA->>S: list + remove media/{uid}/**  (storage is NOT cascaded)
+  SA->>A: admin.deleteUser(uid)
+  A->>DB: cascade auth.users → profiles → projects, testimonials, about_scenes, blogs, tools
+  SA->>SA: signOut, revalidate /{username} and /
+  SA-->>U: redirect /  (confirmation notice)
+```
+
+The action's only input about *who* is the session. The typed username is checked
+against the session user's profile, never used to find a target. Order is
+storage → auth user so a failure leaves a retryable account rather than an
+ownerless public file. See
+[ADR-023](./decisions.md#adr-023--self-service-permanent-account-deletion).
+
+## Job recommendation pipeline
+
+```mermaid
+flowchart TB
+  cron["Vercel Cron<br/><i>Bearer CRON_SECRET</i>"]
+
+  subgraph crawl["/api/jobs/crawl — bounded batch"]
+    due["pick due sources<br/><i>platform + tenant-private</i>"]
+    guard["fetch guard<br/><i>https, DNS check, no private IPs,<br/>robots.txt, size/time caps</i>"]
+    ext["extract<br/>1 ATS JSON / RSS / JobPosting JSON-LD<br/>2 else AI extraction"]
+    jobs[("jobs<br/><i>shared, public data</i>")]
+  end
+
+  subgraph match["/api/jobs/match — per tenant"]
+    pref[("job_preferences<br/><i>enabled only</i>")]
+    loc["RULE: location filter<br/><i>deterministic</i>"]
+    ov["RULE: skill overlap, top K"]
+    ai["AI score + reasons<br/><i>skills + job excerpt ONLY</i>"]
+    jm[("job_matches<br/><i>per tenant, RLS</i>")]
+  end
+
+  subgraph out["notify"]
+    inapp["admin inbox + badge"]
+    dig["/api/jobs/digest → Resend<br/><i>to auth.users.email, opt-in</i>"]
+    unsub["/api/jobs/unsubscribe<br/><i>signed token, no login</i>"]
+  end
+
+  cron --> due --> guard --> ext --> jobs
+  cron --> pref --> loc --> ov --> ai --> jm
+  jobs --> loc
+  jm --> inapp
+  jm --> dig --> unsub
+```
+
+**Invariants of this flow**
+
+- The fetch guard is the **only** code that fetches a URL derived from a tenant or
+  a page (ADR-025). It re-validates on every redirect and connects to the resolved
+  address.
+- The matcher and the crawler run with the **service-role key and no session**, so
+  RLS does not protect them: every query is explicitly scoped by `user_id`, and the
+  scoping is tested.
+- The location filter is applied **before** any model call. A job that fails it
+  costs nothing and cannot be matched.
+- The model receives skills, locations and an excerpt; not a name, email, bio or
+  username. A test asserts the serialised prompt contains none of those for a
+  tenant whose profile is full of them.
+- A job's URL is never model output.
+- `jobs` is shared platform data (no `user_id`); `job_preferences` and
+  `job_matches` are tenant data and cascade from `profiles`, so account deletion
+  ([ADR-023](./decisions.md#adr-023--self-service-permanent-account-deletion))
+  removes them.
+- Each cron handler does a bounded amount of work and exits; a timeout loses one
+  batch, never the run, and the work is idempotent (`url_hash` and
+  `(user_id, job_id)` are unique).
+
+**Cost envelope.** A daily token budget (`JOBS_AI_DAILY_TOKEN_BUDGET`); when
+exhausted, scoring falls back to keyword overlap and the digest says so.
 
 ## What must change from today
 
@@ -841,15 +1023,21 @@ green, **not** that it has run against a database — see
 |------|-----|--------|--------|
 | `/` | Owner's portfolio | Platform homepage | ✅ done; 3D hero still pending |
 | `/login` | `/admin/login` | `/login` | ✅ done, with a permanent redirect from the old path |
-| `/register` | — | Waitlist form with Turnstile | ✅ done |
+| Admin address | `/admin` | `/:username/admin` | ❌ ADR-021, G30–G31 |
+| Consent | none | required at signup, DB-enforced, recorded, re-prompted on version change | ❌ ADR-022, G38–G41 |
+| Contact the administrator | none (route deleted) | `/contact` → `CONTACT_TO_EMAIL` | ❌ G40 |
+| Delete account | none | self-service, own account, storage + auth user | ❌ ADR-023, G42 |
+| Job recommendations | none | opt-in, shared crawl, per-tenant match, in-app + email | ❌ ADR-024/025, G47–G55 |
+| Chrome and hero source | owner's `site_settings` via root layout | the route's `Profile`, as a prop | ❌ G24–G26 |
+| `/register` | — | Open form with Turnstile, ends signed in at the tenant's admin | ⚠️ form done; ends at `/admin`, needs confirm-email off |
 | `/:username/*` | — | Tenant portfolio | ✅ merged from `0010` |
 | Identity source | `site_settings` singleton | `profiles` row per tenant | ✅ merged |
 | Admin scope | one global site | the signed-in tenant's rows only | ✅ merged |
 | Contact recipient | one env var | the tenant's **verified `auth.users.email`** | ✅ done |
 | Nav authorization | Casbin | fixed list | ✅ removed (ADR-018) |
 | Root metadata | one person's name, JSON-LD, keywords | product name, `WebSite` schema | ✅ done; the name is a placeholder |
-| Approval gating | — | `profiles.status` | ✅ in `0006`, unapplied |
-| `/about`, `/contact`, `/blog` | Owner's pages | **Deleted** (ADR-015) | ❌ task 6.4, blocked on 0.3 |
+| Approval gating | — | **none**; `status` is a takedown switch only | ❌ built and applied; remove via `0007` — ADR-020, G34 |
+| `/about`, `/contact`, `/blog` | Owner's pages | **Deleted** (ADR-015) | ✅ commit `956834b` |
 | Seed data | 607 lines of one portfolio | platform homepage copy only | ❌ still in question |
 
 ## Invariants added by multi-tenancy
@@ -863,6 +1051,20 @@ Extending the [list above](#architectural-invariants):
 | 15 | No tenant page shares metadata with another tenant | per-page `generateMetadata` |
 | 16 | A username can never equal a static route segment | `handle_new_user()` + the registration form |
 | 17 | Usernames are lowercase and URL-safe | `handle_new_user()` sanitisation |
-| 18 | An unapproved tenant's portfolio returns `notFound()` | `profiles.status` check in the tenant layout |
+| 18 | A *suspended* tenant's portfolio returns `notFound()`; every other registered tenant's is live at once | `profiles.status` check in `getProfileByUsername` — ~~approval gate~~ superseded by ADR-020 |
 | 19 | Uploads land only under `{auth.uid()}/` | storage RLS |
 | 20 | A tenant's contact form delivers to that tenant | ✅ `resolveRecipient()` in `api/contact/route.ts`, reading `auth.users.email` |
+| 21 | A tenant route never renders a value from the platform owner (`site_settings`, `SITE`, `TEXT_LINE*`, `ROLES`, `default.ts`, `/images/p2,p3`) | no `SettingsProvider`/`getSettings` import under `(portfolio)`; a test greps for it |
+| 22 | `/:username/admin/*` is reachable only by that user; mismatch redirects to the caller's own panel | admin layout compares path to `auth.getUser()`; test with two users |
+| 23 | An admin read or write derives its scope from the session, **never from a URL segment** | `ownerId()`/`requireAdmin()`; ADR-021 |
+| 24 | A username is immutable after registration | no username field in `SettingsInput`; no update path |
+| 25 | No account is created without recorded consent, **even by a direct `signUp` call** | `handle_new_user()` raises `CONSENT_REQUIRED`; protected `consented_at` / `consent_version` |
+| 26 | Deleting an account removes its storage objects as well as its rows | `deleteOwnAccount` purges `media/{uid}/` before `deleteUser`; test lists the prefix afterwards |
+| 27 | An account-deletion request can only ever target the session user | the action has no account-id parameter; typed username compared to the session's own profile |
+| 28 | The crawler fetches a URL only through the fetch guard; no other module fetches a tenant- or page-derived URL | `lib/jobs/fetch-guard.ts`; a test greps for `fetch(` elsewhere under `lib/jobs/` |
+| 29 | A job is matched to a tenant only if it passes that tenant's location rule, evaluated in code before any model call | `lib/jobs/location.ts`; property test |
+| 30 | The AI prompt contains a tenant's skills and locations only — never name, email, username, bio or authored content | `lib/jobs/prompt.ts`; test on a full profile |
+| 31 | A tenant never reads or writes another tenant's `job_preferences` or `job_matches` | RLS + `user_id` scoping in service-role code |
+| 32 | A job URL is never taken from model output | extractor returns links found in the fetched document; validator rejects others |
+| 33 | Cron endpoints respond 404 without the bearer secret | constant-time compare in `lib/jobs/cron-auth.ts` |
+

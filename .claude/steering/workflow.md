@@ -129,9 +129,11 @@ Plus:
 
 ## Git
 
-- Branches: `feature/release-awesome/NNNN`. PRs target
-  `feature/release-awesome/0000`.
-- Commit subject: `[feat-NNNN] <summary>`, matching the existing log.
+- Branches: `feature/release-awesome/NNNN-<slug>` (slug in kebab-case). PRs target
+  `feature/release-awesome/0000` — confirm against `current-state.md`, which baselines
+  on `development`. The roadmap of numbers and slugs is in
+  [priorities.md](./priorities.md#branch-plan).
+- Commit subject: `[<type>-NNNN] <summary>`, type one of `sec feat fix chore docs test`.
 - Commit or push only when asked.
 
 ## Available subagents

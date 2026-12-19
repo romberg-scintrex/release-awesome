@@ -13,7 +13,7 @@ anything.
 `profiles` table, `queries-by-user.ts`, migration `0005`. Zero conflicts.
 
 Merging it was never sufficient. The **platform** surface — homepage,
-registration, approval gating, safe username allocation — exists nowhere, and
+registration, safe username allocation — exists nowhere, and
 that is what [platform-homepage-signup](./platform-homepage-signup/requirements.md)
 builds. Its preconditions (tasks 0.1, 0.2, 0.4) are complete; task 1 writes
 migration `0006`.
@@ -22,7 +22,9 @@ migration `0006`.
 
 | Spec | Goal | Prerequisite | Status |
 |------|------|--------------|--------|
-| [platform-homepage-signup](./platform-homepage-signup/requirements.md) | Platform homepage, registration with waitlist approval, username safety, tenant-correct contact delivery, Casbin removal | ✅ met | 🔧 **In progress** — tasks 0.1, 0.2, 0.4 done |
+| [platform-homepage-signup](./platform-homepage-signup/requirements.md) | Platform homepage, registration, username safety, tenant-correct contact delivery, Casbin removal. **Approval model superseded by ADR-020** | ✅ met | 🔧 **In progress** — tasks 0.1, 0.2, 0.4 done |
+| [instant-tenant-portfolio](./instant-tenant-portfolio/requirements.md) | Registration ends signed in at `/:username/admin`; no review; admin isolated by path; every pixel of a portfolio is the tenant's own data; consent at signup + `/contact` for data corrections; permanent self-service account deletion; closes G24–G46 | ✅ met | 🆕 **Next** — 0 of 11 groups done |
+| [job-recommendations](./job-recommendations/requirements.md) | Opt-in job notifications matched to each tenant's skills and preferred locations; shared guarded crawl, AI extraction/scoring, in-app + email digest | `instant-tenant-portfolio` groups 5 and 10; verified Resend domain | 🆕 Planned — 0 of 11 groups done |
 | [landing-3d-experience](./landing-3d-experience/requirements.md) | 3D hero for the platform homepage; resolve the 78 MB model | `platform-homepage-signup` task 6 | ⚠️ **Needs re-baseline** — written for the owner's portfolio hero |
 | [admin-content-crud](./admin-content-crud/requirements.md) | The admin pages the navbar links to; fix the published-only testimonials read | ✅ met | 🔧 Task 1 done (G10 fixed); tasks 2+ **need re-baseline** onto `profiles` and `blogs` |
 | [embedded-tools-platform](./embedded-tools-platform/requirements.md) | Make `kind: "embedded"` tools renderable | ✅ met | ⚠️ **Needs re-baseline** — `tools` is per-tenant, so routes move to `/:username/tools` |
@@ -33,6 +35,14 @@ Prior specs, in the Kiro tree:
 |------|--------|
 | `.kiro/specs/multi-tenant-portfolio/` | 41 of 61 done on `0010`. Property tests and final verification open. Its Casbin RBAC section is **superseded** by [ADR-018](../steering/decisions.md#adr-018--remove-casbin). |
 | `.kiro/specs/best-practice-improvements/` | 9 of 11 done; tasks 2, 10, 11 open |
+
+## Direction change — 2026-12-19
+
+The product is **self-service and instant**: no approval, admin at
+`/:username/admin`, portfolios made only of the tenant's own data. That reorders
+everything below. [`instant-tenant-portfolio`](./instant-tenant-portfolio/tasks.md)
+comes first, and its task 1.3 closes a live privilege-escalation hole (G37)
+independently of the rest.
 
 ## Sequencing
 

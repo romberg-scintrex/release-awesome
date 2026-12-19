@@ -267,8 +267,12 @@ so that my portfolio reflects me without a deploy.
 6. THE form SHALL NOT offer to edit `username`. Changing it would break every
    published link to the portfolio and collide with the reserved list; it is a
    separate spec if it is ever wanted.
-7. THE form SHALL NOT offer to edit `status`. Approval is an operator action
-   performed in the Supabase dashboard — [ADR-016](../../steering/decisions.md#adr-016--waitlist-with-manual-approval).
+7. THE form SHALL NOT offer to edit `status`. Suspension is an operator action
+   performed in the Supabase dashboard — [ADR-020](../../steering/decisions.md#adr-020--open-registration-instant-publication-no-review)
+   (supersedes ADR-016) — and a database trigger now refuses a tenant's attempt
+   ([`instant-tenant-portfolio`](../instant-tenant-portfolio/design.md), D1).
+   **Route note:** these pages move to `/:username/admin/*` (ADR-021); paths in
+   this spec read `/admin/*` as they were built.
 8. `SettingsInput` names its stats field `stat` while `SiteSettings` names it
    `stats`. SINCE neither is persisted any more, THE implementation SHALL
    remove the field from `SettingsInput` rather than reconcile the spelling.

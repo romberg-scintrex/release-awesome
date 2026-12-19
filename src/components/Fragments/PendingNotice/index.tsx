@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Clock, CircleSlash } from "lucide-react";
 
 /**
@@ -52,18 +51,13 @@ export function PendingNotice({
               <>
                 You can still sign in and edit your content, but{" "}
                 <span className="font-mono">/{username}</span> will not be served
-                publicly. Get in touch if you think this was a mistake.
+                publicly.
               </>
             )}
           </p>
-          {!pending && (
-            <Link
-              href="/contact"
-              className="mt-2 inline-block text-sm font-medium underline-offset-4 hover:underline"
-            >
-              Contact us
-            </Link>
-          )}
+          {/* No "contact us" link: the platform has no contact route of its
+              own, and the owner's /contact was removed with ADR-015. Pointing
+              at a 404 is worse than saying nothing. */}
         </div>
       </div>
     </div>

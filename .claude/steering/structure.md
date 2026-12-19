@@ -1,7 +1,8 @@
 # Structure
 
-Where things live, and where a new thing goes. Baseline: branch `development`,
-96 files under `src/`, ~13 000 lines.
+Where things live, and where a new thing goes. Baseline: branch `development`.
+The tree below was rewritten 2026-12-19; an earlier version predated the
+multi-tenant move.
 
 ## Tree
 
@@ -41,22 +42,24 @@ next-0000/
     ├── proxy.ts                → Next 16 middleware; session refresh + /admin guard
     │
     ├── app/
-    │   ├── layout.tsx          → fonts, ThemeProvider, SettingsProvider, SiteFrame, JSON-LD
-    │   ├── page.tsx            → home; ISR 60
-    │   ├── globals.css         → 629 lines: @config, CSS vars, components, utilities
-    │   ├── about/              → ScrollyTelling + Timeline; ISR 60
-    │   ├── contact/            → ContactLayout
-    │   ├── blog/               → page.tsx + [slug]/page.tsx — both notFound() stubs
-    │   ├── admin/
+    │   ├── layout.tsx          → fonts, ThemeProvider, WebSite JSON-LD. Must NOT read getSettings() (G24)
+    │   ├── page.tsx            → platform homepage (PlatformHome); ISR 60
+    │   ├── globals.css         → CSS vars, components, utilities
+    │   ├── login/ register/    → platform auth surface
+    │   ├── terms/ privacy/ contact/  → TARGET platform pages (ADR-022); `contact` posts to /api/contact with no username
+    │   ├── admin/              → ENTRY POINT ONLY (target): redirects to /{username}/admin
+    │   │                         TODAY it is the whole CMS — moving it is ADR-021 / G30
     │   │   ├── layout.tsx      → auth gate + SetupNotice + sidebar
-    │   │   ├── page.tsx        → dashboard; force-dynamic
-    │   │   ├── login/          → Supabase sign-in; open-redirect guarded
-    │   │   ├── testimonials/   → list + inline CRUD
-    │   │   ├── tools/          → page.tsx, new/, [id]/
-    │   │   └── action.ts       → "use server": signOut, reorderEntities, tool CRUD
-    │   ├── api/contact/route.ts
+    │   │   ├── {projects,blog,tools,testimonials,settings}/  → CRUD, owner-scoped
+    │   │   └── action.ts       → "use server": signOut, reorder, tool/project/blog/settings writes
+    │   ├── (portfolio)/[username]/   → route group, invisible in the URL
+    │   │   ├── layout.tsx      → resolves Profile, ProfileProvider, Person JSON-LD
+    │   │   ├── page, about, blog[/slug], tools[/slug], contact
+    │   │   └── admin/          → TARGET home of the CMS (ADR-021). Does not exist yet
+    │   ├── api/{contact,register}/route.ts
+    │   ├── api/jobs/{crawl,match,digest,unsubscribe}/route.ts  → PLANNED; cron + signed-token only
     │   ├── not-found.tsx       → path-aware 404
-    │   └── opengraph-image.tsx → 1200×630 card
+    │   └── opengraph-image.tsx → 1200×630 card. Owner-branded today — G27
     │
     ├── components/
     │   ├── Elements/           → 24 atoms: Button, Field, Badge, Icons,
@@ -71,21 +74,23 @@ next-0000/
     │   │                         ScrollyTelling, Timeline, SectionHeading,
     │   │                         SliderDesktop, SliderMobile, MediaUpload,
     │   │                         ReorderableList, ToolForm, ToolRowActions
-    │   └── Layouts/            → 13 shells: SiteFrame, Navbar, Footer,
+    │   └── Layouts/            → shells: PlatformHome, SiteFrame, Navbar, Footer,
     │                             HeroSection, MarqueeTech, Testimonials,
     │                             WritingSliderSection, Contact, AdminNavbar,
     │                             AdminTestimonials/{Save,RowWithActions},
-    │                             LandingPage  ← UNTRACKED, not yet wired
+    │                             LandingPage, AdminSettings
     │
     ├── hooks/useContactForm.ts
     │
     ├── lib/
-    │   ├── queries.ts          → 416 lines: public reads + every *Row + map*Row
+    │   ├── queries.ts          → single-owner reads + *Row + map*Row. getSettings() is owner-only; dead code per G23
+    │   ├── queries-by-user.ts  → THE tenant read layer: every query scoped by username → user_id
     │   ├── types.ts            → domain types
-    │   ├── default.ts          → 607 lines of seed data
+    │   ├── default.ts          → seed data describing ONE person. Must not reach a tenant route (G25, G26)
     │   ├── utils.ts            → cn, inputClasses, jsonLdHtml, SITE, ROLES, TEXT_LINE*
     │   ├── notify-client.ts    → beacons to /api/notify — route does not exist
     │   ├── username.ts         → username policy, shared by form and server
+    │   ├── jobs/               → PLANNED: fetch-guard, robots, extract, location, prompt, score, cron-auth
     │   ├── rate-limit.ts       → per-IP in-memory limiter + clientIp
     │   ├── turnstile.ts        → server-side CAPTCHA verification
     │   ├── safe-redirect.ts    → open-redirect guard for ?redirect=
@@ -94,7 +99,6 @@ next-0000/
     │   ├── supabase/           → client.ts, server.ts, middleware.ts, config.ts
     │   ├── tools/registry.ts   → 11 TOOL_COMPONENTS; renderer missing
     │   ├── fluid-simulation/   → FluidSimulation.ts, 409 lines of Three.js
-    │   └── apis/{contact,notify}/  → EMPTY untracked dirs; abandoned refactor
     │
     └── __tests__/
         ├── setup.ts
@@ -105,8 +109,9 @@ next-0000/
 
 | I am adding… | Put it in | Also do |
 |--------------|-----------|---------|
-| A public page | `src/app/<route>/page.tsx` | `export const revalidate = 60`; fetch in the page, pass props down |
-| An admin page | `src/app/admin/<route>/page.tsx` | `export const dynamic = "force-dynamic"`; add the link to `AdminNavbar` |
+| A platform page (root surface) | `src/app/<route>/page.tsx` | `export const revalidate = 60`; fetch in the page, pass props down |
+| A tenant portfolio page | `src/app/(portfolio)/[username]/<route>/page.tsx` | take the `Profile` from `getProfileByUsername`; **no fallback to owner data**; own `generateMetadata` |
+| An admin page | `src/app/(portfolio)/[username]/admin/<route>/page.tsx` (target) — until the move, `src/app/admin/<route>/` | `export const dynamic = "force-dynamic"`; add the link to `AdminNavbar`; scope by session, never by the URL (ADR-021) |
 | An API endpoint | `src/app/api/<name>/route.ts` | Return `{ ok, error? }` with a real status code |
 | A mutation | `src/app/admin/<route>/action.ts` or `src/lib/admin/queries.ts` | `"use server"`, `requireAdmin()` first, `revalidatePath()` after |
 | A public read | `src/lib/queries.ts` | `*Row` + `map*Row()` + `cache()` + `try`/`catch` fallback |

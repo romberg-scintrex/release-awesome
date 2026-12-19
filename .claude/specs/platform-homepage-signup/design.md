@@ -1,5 +1,16 @@
 # Design — Platform Homepage & Signup
 
+> **⚠️ Partly superseded 2026-12-19.** The approval model in this spec —
+> `pending`/`approved`/`rejected`, `PendingNotice`, the anonymous-RLS narrowing,
+> and manual approval in the dashboard — is replaced by
+> [ADR-020](../../steering/decisions.md#adr-020--open-registration-instant-publication-no-review)
+> and [`specs/instant-tenant-portfolio`](../instant-tenant-portfolio/requirements.md).
+> Everything else here (homepage, username policy, sign-in relocation, Casbin
+> removal, tenant-correct contact delivery) **stands**. Where this document and
+> ADR-020 disagree, ADR-020 wins. The tasks below are left as the record of what
+> was built; the ones that built approval are marked ~~struck~~ and are undone by
+> `instant-tenant-portfolio` tasks 1–3.
+
 ## Overview
 
 Four changes that together turn a single-tenant portfolio into a platform: the
