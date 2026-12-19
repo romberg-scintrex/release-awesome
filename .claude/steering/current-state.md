@@ -44,6 +44,28 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0020` (tenant-metadata-og) - in the working tree, **no migration**. Link
+previews and JSON-LD use only the tenant's own data (G27):
+
+- `lib/tenant-meta.ts` builds title, description, `openGraph`, Twitter card and the
+  Person JSON-LD from the `Profile` and `PLATFORM`; no `SITE`, no default role
+  ("Software Engineer"), no owner image. An empty role is omitted; an empty description
+  becomes "<name>'s portfolio on <platform>". Social links and email in JSON-LD are
+  validated (`safeHttpUrl` / `safeEmail`).
+- Per-tenant card: `(portfolio)/[username]/(site)/opengraph-image.tsx` (name, role,
+  address). An unknown or suspended username gets the platform card, same status.
+- **The root `opengraph-image.tsx` was the operator's card** and every tenant and
+  platform page inherited it. It is now the platform's. The legacy `/about` and `/blog`
+  therefore lose the operator's card until they are deleted.
+- Page titles are short ("Blog"); the layout template adds the name. They used to read
+  "Alice - Blog - Alice".
+- `tenant-isolation.test.ts` now forbids the `SITE` identifier in the tenant tree.
+- **Open, needs a decision (not changed here):** `handle_new_user()` defaults a profile's
+  `name` to the **email local part** when none is given, and that value is now the
+  public title, preview and JSON-LD name of every tenant who never edits it. Verified
+  on a live tenant. Options: default to the username, or ask for a name at signup (0021).
+- `noindex` for empty portfolios stays in 0022 (H8).
+
 Branch `0019` (reconsent-gate) - in the working tree, **no migration**. Accounts whose
 `consent_version` is NULL (everything registered before `0009`, including the
 operator's own) or differs from `CONSENT_VERSION` see only a blocking prompt in

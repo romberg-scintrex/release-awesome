@@ -4,7 +4,11 @@ import { Timeline } from "@/components/Fragments/Timeline";
 import { SectionHeading } from "@/components/Fragments/SectionHeading";
 import { ScrollyTelling } from "@/components/Fragments/ScrollyTelling";
 import { Parallax } from "@/components/Elements/Parallax";
-import { SITE } from "@/lib/utils";
+import {
+  tenantDescription,
+  tenantOpenGraph,
+  tenantUrl,
+} from "@/lib/tenant-meta";
 import { getProfileByUsername, getAboutScenesByUsername } from "@/lib/queries-by-user";
 
 export const revalidate = 60;
@@ -16,16 +20,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const profile = await getProfileByUsername(username);
   if (!profile) return {};
 
-  const url = `${SITE.url}/${username}/about`;
-  const title = `${profile.name} – About`;
+  const url = tenantUrl(username, "/about");
+  const description = tenantDescription(profile);
 
   return {
-    title,
-    openGraph: {
-      title,
-      description: profile.description,
-      url,
-    },
+    title: "About",
+    description,
+    openGraph: tenantOpenGraph(profile, { url, title: `About – ${profile.name}`, description }),
     alternates: {
       canonical: url,
     },
