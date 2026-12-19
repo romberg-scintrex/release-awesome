@@ -4,7 +4,8 @@ import { TenantFooter } from "@/components/Layouts/TenantFooter";
 import { CommandPalette } from "@/components/Elements/CommandPalette";
 import { paletteContact } from "@/lib/palette";
 import { ProfileProvider } from "@/components/Elements/Providers/ProfileProvider";
-import { getProfileByUsername } from "@/lib/queries-by-user";
+import { getProfileByUsername, getPublishedItemCount } from "@/lib/queries-by-user";
+import { isIndexable } from "@/lib/indexing";
 import { jsonLdHtml } from "@/lib/utils";
 import {
   tenantDescription,
@@ -35,6 +36,9 @@ export async function generateMetadata({ params }: ProfileLayoutProps): Promise<
   const description = tenantDescription(profile);
   const profileUrl = tenantUrl(username);
   const image = tenantImage(profile);
+  // Open signup, no review: a portfolio with no name of its own or nothing
+  // published is not offered to search engines until it has both (ADR-020).
+  const indexable = isIndexable(profile, await getPublishedItemCount(profile.id));
 
   // `images` is left out when the tenant has none of their own, so the
   // per-tenant generated card (opengraph-image.tsx) is used - never another
@@ -45,6 +49,7 @@ export async function generateMetadata({ params }: ProfileLayoutProps): Promise<
       template: `%s - ${profile.name}`,
     },
     description,
+    ...(indexable ? {} : { robots: { index: false, follow: false } }),
     keywords: [profile.name, profile.shortName, username, profile.role, profile.university, profile.location]
       .map((k) => k?.trim())
       .filter(Boolean) as string[],

@@ -39,6 +39,7 @@ export const RELEASES: Release[] = [
       "The admin panel now has a Guide button that walks you through the menu and the buttons on each page (adding, editing, reordering, publishing, deleting and saving). It also opens once the first time you reach your dashboard.",
       "New accounts now give their name at registration, and the dashboard shows your real counts of projects, posts, tools and testimonials with a short checklist to finish setting up your portfolio.",
       "You can now write your About page yourself, in up to three scenes, from the new About section of the admin. A portfolio's About page no longer shows any stock photo, timeline or skills that belong to someone else.",
+      "Portfolios that have no name of their own or nothing published yet are now hidden from search engines, the sitemap and the homepage showcase until they do. The platform also publishes a robots.txt and a sitemap.xml.",
     ],
   },
 ];
