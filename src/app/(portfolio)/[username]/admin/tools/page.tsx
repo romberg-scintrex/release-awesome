@@ -23,6 +23,7 @@ export default async function AdminTools({
         </div>
         <Link
           href={adminPath(username, "/tools/new")}
+          data-tour="new-item"
           className="inline-flex items-center gap-2 rounded-full bg-ink-950 px-4 py-2 text-sm font-medium text-white transition-transform hover:-translate-y-0.5 dark:bg-white dark:text-ink-950"
         >
           <Plus size={16} />
@@ -65,12 +66,13 @@ export default async function AdminTools({
                   </span>
                 </div>
                 <div className="mt-0.5 truncate text-xs text-ink-400">
-                  /{t.slug} · {t.category} · {t.kind === "embedded" ? t.componentKey ?? "embedded" : "external link"}
+                  /{t.slug} · {t.category} · {t.surface === "stack" ? "tech stack" : t.kind === "embedded" ? t.componentKey ?? "embedded" : "external link"}
                 </div>
               </div>
 
               <Link
                 href={adminPath(username, `/tools/${t.id}`)}
+                data-tour="row-edit"
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-black/10 px-3 text-xs font-medium text-ink-600 transition-colors hover:text-ink-950 dark:border-white/10 dark:text-ink-300 dark:hover:text-white"
               >
                 <Pencil size={13} />

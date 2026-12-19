@@ -24,3 +24,24 @@ describe("safeEmail", () => {
     expect(safeEmail(v)).toBeNull(),
   );
 });
+
+import { safeHref } from "./safe-url";
+
+describe("safeHref", () => {
+  it.each([
+    ["https://a.test/x", true],
+    ["/projects", true],
+    ["#timeline", true],
+    ["javascript:alert(1)", false],
+    ["//evil.test", false],
+    ["/a\\b", false],
+    ["#a b", false],
+    ["data:text/html,x", false],
+    ["", false],
+  ])("%j -> safe=%s", (v, safe) => {
+    expect(safeHref(v) !== null).toBe(safe);
+  });
+  it("rejects control characters", () => {
+    expect(safeHref("/a\nb")).toBeNull();
+  });
+});

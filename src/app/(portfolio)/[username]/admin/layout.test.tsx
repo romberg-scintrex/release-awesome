@@ -8,6 +8,7 @@ vi.mock("@/lib/admin/session", () => ({ requireOwnProfile: h.own }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/app/admin/action", () => ({ signOut: vi.fn() }));
 vi.mock("@/components/Layouts/AdminNavbar", () => ({ NavbarAdmin: () => <nav>NAV</nav> }));
+vi.mock("@/components/Fragments/AdminTour", () => ({ AdminTour: () => <button>Guide</button> }));
 vi.mock("@/components/Fragments/ConsentGate", () => ({ ConsentGate: () => <div>GATE</div> }));
 
 import AdminLayout from "./layout";
@@ -38,6 +39,8 @@ describe("admin layout consent gate", () => {
     expect(screen.queryByText("PAGE CONTENT")).toBeNull();
     expect(screen.queryByText("NAV")).toBeNull();
     expect(screen.getByRole("button", { name: /Sign out/ })).toBeTruthy();
+    // No tour on the consent prompt: it would point at a panel that is not mounted.
+    expect(screen.queryByRole("button", { name: "Guide" })).toBeNull();
   });
 
   it("renders the panel when the current terms are accepted", async () => {
@@ -45,5 +48,6 @@ describe("admin layout consent gate", () => {
     await renderLayout();
     expect(screen.getByText("PAGE CONTENT")).toBeTruthy();
     expect(screen.queryByText("GATE")).toBeNull();
+    expect(screen.getByRole("button", { name: "Guide" })).toBeTruthy();
   });
 });

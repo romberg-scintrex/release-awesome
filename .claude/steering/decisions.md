@@ -220,6 +220,8 @@ nonce-based CSP via the proxy; that is unimplemented.
 
 ## ADR-011 — In-memory per-IP rate limiting
 
+> **Superseded by [ADR-028](#adr-028--rate-limits-are-shared-when-a-store-is-configured-and-fail-open-when-it-is-not)** for the mechanism; the "not a security boundary" conclusion stands.
+
 **Status:** Accepted, known-weak
 **Evidence:** `src/app/api/contact/route.ts`, module-level `hits` Map
 
@@ -512,3 +514,61 @@ a change is Supabase's own security notification, not ours.
 - The forgot-password answer never depends on whether the account exists.
 - Not testable end to end on production (AGENTS.md: no new `auth.users` rows); the
   flow needs a Supabase branch. Unit tests mock the Auth client.
+
+## ADR-028 — Rate limits are shared when a store is configured, and fail open when it is not
+
+**Status:** Accepted. Supersedes ADR-011 (in-memory, per-instance) for the mechanism; ADR-011's
+conclusion that a limiter is not a security boundary still stands.
+
+**Context.** An in-memory counter limits one serverless instance, so an attacker who lands on
+many instances, or on cold starts, is barely limited (G9). Register, contact, recovery and
+account deletion all depended on it.
+
+**Decision.** `lib/rate-limit.ts` keeps one `createRateLimiter({name, windowMs, max})` API, now
+async. With `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or Vercel's `KV_REST_API_*`) set, it counts in
+Redis with a fixed window (`INCR` + `PEXPIRE NX`) through Upstash's REST pipeline - plain
+`fetch`, no new dependency. Keys are `rl:<name>:<key>`, so one limiter cannot spend another's
+budget.
+
+**Fail open.** If Redis is unset, slow (1.5 s timeout), errors or answers nonsense, the limiter
+uses the in-memory counter. A limiter outage must not take registration down, and Turnstile
+still sits in front of each endpoint. Fixed windows allow up to 2x `max` across a window
+boundary; that is accepted for a second layer.
+
+**Consequences.** Production needs two env vars to get the guarantee; without them behaviour is
+unchanged, and nothing signals that it is unshared. Not testable against real Upstash from this
+repo - the tests fake `fetch`.
+
+## ADR-029 — `tools.surface` separates tools from tech stack
+
+**Status:** Accepted. Resolves G22.
+
+**Context.** `tools` held both the tech-stack marquee and the tools catalogue; all 15 existing
+rows were tech stack, so `/:username/tools` offered "Google Cloud Platform" as something to use.
+
+**Decision.** Add `tools.surface in ('tool','stack')` (migration 0010), default `tool`. Existing
+rows with `kind='external'` and no component are backfilled to `stack` **once**, guarded so a
+re-run cannot reclassify a real external tool. `getToolsByUsername` returns tools,
+`getStackByUsername` returns the stack. The filter is in code, not SQL, so the app works before
+0010 is applied: an absent column is inferred the way the backfill does (`resolveSurface`). The
+admin form has a "Shown as" choice; a stack entry has no component and no link.
+
+**Rejected:** filtering by `component_key` (hides genuine external tools and still lets embedded
+tools into the marquee); a separate `tech_stack` table (a second set of RLS policies, admin
+screens and actions for a label).
+
+**Consequence.** Applying 0010 *after* the deploy is safe; the form's `surface` write needs 0010
+applied before tenants save tools.
+
+## ADR-030 — The operator's own site is gone, and the legacy tables with it
+
+**Status:** Accepted. Closes G5, G6, G16, G23, G33.
+
+`/about`, `/blog`, the old `Footer`, `getSettings()` in the root layout, the single-owner read
+layer, `lib/default.ts`, `notify-client` (a beacon to a route that never existed), the `.bak`
+files and `coverage.out` are deleted. `queries.ts` now holds only row types and mappers. `about`
+and `blog` stay in `ROOT_STATIC_SEGMENTS` and `reserved_usernames` so no tenant can claim them.
+`reorderEntities` no longer accepts `posts`, which removes the last unscoped write path. Migration
+0011 drops `posts` and `site_settings`; it is destructive and is applied by the operator after
+the code is deployed. The operator's own portfolio, if wanted, is an ordinary tenant at `/:username`.
+

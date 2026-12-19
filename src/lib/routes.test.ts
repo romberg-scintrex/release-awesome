@@ -63,9 +63,9 @@ describe("routeKind", () => {
     expect(routeKind("/alice/admin")).toBe("cms");
     expect(routeKind("/alice/admin/settings")).toBe("cms");
   });
-  it("treats the legacy owner pages as legacy", () => {
-    expect(routeKind("/about")).toBe("legacy");
-    expect(routeKind("/blog/some-post")).toBe("legacy");
+  it("no longer has legacy owner pages: /about and /blog are reserved platform paths", () => {
+    expect(routeKind("/about")).toBe("platform");
+    expect(routeKind("/blog/some-post")).toBe("platform");
   });
   it("treats a username and its children as tenant", () => {
     expect(routeKind("/alice")).toBe("tenant");
@@ -93,9 +93,9 @@ describe("footerKind", () => {
       expect(footerKind(p)).toBe("tenant");
     }
   });
-  it("keeps the legacy footer only on the legacy owner pages", () => {
-    expect(footerKind("/about")).toBe("legacy-owner");
-    expect(footerKind("/")).not.toBe("legacy-owner");
+  it("has no owner footer any more: the old /about page falls under the platform", () => {
+    expect(footerKind("/about")).toBe("platform");
+    expect(footerKind("/")).toBe("platform");
   });
 });
 
@@ -103,7 +103,7 @@ describe("isBareRoute", () => {
   it("is false for the home page and tenants, true for other platform pages and the CMS", () => {
     expect(isBareRoute("/")).toBe(false);
     expect(isBareRoute("/alice")).toBe(false);
-    expect(isBareRoute("/about")).toBe(false);
+    expect(isBareRoute("/about")).toBe(true);
     for (const p of ["/login", "/register", "/terms", "/privacy", "/contact", "/releases", "/admin", "/alice/admin"]) {
       expect(isBareRoute(p)).toBe(true);
     }

@@ -24,6 +24,7 @@ works*; the code is the ground truth for *what it currently does*.
 | 5 | [structure.md](./structure.md) | You are creating a new file and need to know where it goes. |
 | 6 | [decisions.md](./decisions.md) | You disagree with how something is built, or are about to change it. |
 | 7 | [workflow.md](./workflow.md) | You are starting a feature. The spec-driven loop this repo uses. |
+| 8 | [takedown.md](./takedown.md) | A portfolio has to be suspended or removed, or you are asking how abuse is handled. |
 
 ## Relationship to `.kiro/`
 

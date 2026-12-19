@@ -31,7 +31,10 @@ replacement renders.
     - _Requirements: 1.4_
 
 - [ ] 2. Model asset pipeline
-  - [ ] 2.1 Produce the optimised model
+  - **Status 2026-12-20 (branch 0023):** 2.1 done, 2.2-2.4 not. Re-baseline of Requirements 5-6 / D1, D2, D6 for the platform homepage (ADR-019) is still to do before task 5 onward.
+  - [x] 2.1 Produce the optimised model
+    - **Result: 77.92 MB -> 1.73 MB** with exactly the §D4 command (`--compress meshopt --texture-compress webp --texture-size 2048 --simplify --simplify-error 0.001`), 14 s. Under the 2 MB budget, so `public/` would be allowed, but Storage is still preferred (cache-busting, no redeploy). Written to `public/models/barong-opt.glb` (gitignored).
+    - A 98% reduction is large: **2.2 is not optional**, it may have flattened detail or textures.
     - Run the `@gltf-transform/cli` command recorded in `design.md` §D4
     - **Hard gate: output ≤ 8 MB.** If not met, drop `--texture-size` to 1024 and raise `--simplify-error`, then re-measure
     - Record the final size and the exact command used

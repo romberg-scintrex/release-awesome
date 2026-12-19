@@ -44,6 +44,121 @@ production**:
   user created without consent metadata - including from the dashboard - is refused.
   *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
 
+Branch `0022` (signup-abuse-controls) - **no migration**. The replacement for human review
+(ADR-020, G36):
+
+- `lib/indexing.ts`: a portfolio is indexable only when approved, with a name other than the
+  email-local-part default, **and** >= 1 published item (projects, posts, tools, testimonials or
+  About scenes). An unreadable count counts as indexable, so a database blip never deindexes a
+  real portfolio. The default-name check is a heuristic on `profiles.email`.
+- Tenant layout adds `robots: noindex,nofollow` to non-indexable portfolios.
+- `app/robots.ts` (blocks `/api/`, `/admin`, `/*/admin`, `/login`; deliberately not the portfolios, so
+  their noindex tag can be read) and `app/sitemap.ts` (platform pages + indexable portfolios and
+  their published posts; `revalidate = 3600`; reads are four bulk queries, capped at 5000 rows each).
+- **Homepage showcase fixed:** it listed the newest *approved* profiles, so an empty or squatted
+  account got a free link from the platform's front page. It now uses `getIndexableProfiles`.
+- `steering/takedown.md`: the suspend / remove procedures and what each does not do.
+
+Branch `0023` (five planned branches in one: 0026 tools-vs-techstack, 0027 legacy-cleanup,
+0028 real-rate-limiting, 0029 hero-3d-asset, 0030 docs-and-coverage). **Two migrations,
+both manual.** Numbering note: the unmerged job-recommendations spec (commit 8e39d3e) planned
+`0010`; it must be renumbered when it lands.
+
+- **`0010_tools_surface.sql`** (ADR-029, G22): `tools.surface`, additive, one-time guarded
+  backfill. Safe to apply after deploy; the code infers the column when absent. S6 (the
+  embedded-tools production CSP check) is still open: it needs a published embedded tool, and
+  production has none.
+- **`0011_drop_legacy_tables.sql`** (ADR-030): DESTRUCTIVE. Drops `posts` and `site_settings`.
+  Deploy first, read its header, apply on a branch before production. Not applied by anyone yet.
+  After it, `supabase/tests/0007_*` no longer applies.
+- **Deleted:** `/about`, `/blog`, old `Footer`, `Timeline`, `Layouts/Contact`, `ContactInfo`
+  (async half), `lib/default.ts`, `notify-client`, the single-owner read layer, `Post`/`PostInput`,
+  `getListPosts`/`getPostById`, `reorderEntities("posts")`, the `.bak` files and `coverage.out`.
+  `routeKind` has no `legacy` kind and `footerKind` no `legacy-owner`.
+- **Rate limiting** (ADR-028): shared via Upstash REST when `UPSTASH_REDIS_REST_*` /
+  `KV_REST_API_*` are set; in-memory otherwise and on any Redis failure. **Without the env vars
+  production is unchanged** - set them to get the guarantee.
+- **Hero asset (M5):** the 78 MB `barong.glb` is gitignored (`/public/models/`), so it was never
+  committed. `gltf-transform optimize` (meshopt, WebP, 2048 px, simplify 0.001) makes it 1.73 MB
+  (`public/models/barong-opt.glb`, also gitignored) - **not visually checked**, and not uploaded to
+  Storage (a production write). **M6 (the 3D hero itself) is not built**: no R3F dependency, spec
+  re-baseline noted in `landing-3d-experience/tasks.md`.
+- **README** rewritten; `SetupNotice` no longer sends operators to `0001_init` + `seed.sql`.
+  `supabase/seed.sql` is marked stale (it predates multi-tenancy).
+- **Coverage** (G8): excludes cut from ~40 entries to tests, types, Next entry points and WebGL.
+  Lines coverage went from 56.9% (inflated) to **47.8%**. `src/proxy.ts` (the auth/route guard) is 0%.
+
+Branch `0024` (chore-small-fixes: S1, S2, S4, S7). S1 (dashboard counts, 0021), S2 (`notify-client`
+deleted, 0023) and S4 (`.bak`, `coverage.out`, 0023) were already done by earlier branches. New here
+(S7): removed `class-variance-authority`, `autoprefixer`, `tailwindcss-animate`, and the dead
+`TELEGRAM_*` lines in `.env.local.example` (nothing reads them). No migration, no behaviour change.
+- **Still the operator's:** enable Supabase CAPTCHA; the rate limiter remains per-instance (ADR-011).
+- Not done: a per-portfolio `lastModified` beyond the profile's, a sitemap index for > 5000
+  tenants, and any automated detection of spam content.
+
+Branch `0021` (tenant-onboarding), part 2 - **no migration**. Remaining items of
+`instant-tenant-portfolio` group 6, plus leaks found while doing them:
+
+- **Leaks fixed on the tenant About page** (found by reading it, not by the isolation test):
+  every tenant's `/:username/about` rendered the **operator's Timeline** (`lib/default`),
+  a hard-coded skills chip ("Go · NextJS · Docker"), the background word "ENGINEER", and
+  fell back to `/images/avatar.png`, **a photograph of the operator**, as the portrait.
+  Now: no timeline, no chip, no stock portrait; no scenes -> a plain "About <name>" with the
+  bio. `tenant-isolation.test.ts` forbids those patterns and now also scans
+  `ScrollyTelling` and `lib/admin/queries.ts`.
+- **Admin settings fallback fixed:** `getSettingsForAdmin()` returned `defaultSettings`
+  (the operator's name, **email** and links) when the profile read failed; saving that form
+  would have written them into the tenant's profile. It now returns a blank form.
+- About scenes admin (`/:username/admin/about`): create/edit/delete/publish, at most 3
+  (`MAX_ABOUT_SCENES`, the About page renders three), validated server-side. A scene's
+  button link is rendered into an `href`, so it is checked on write (`safeHref`) and again
+  at render. Add-time limit is enforced in the action, not only the UI.
+- Dashboard shows the tenant's real counts (`getDashboardCounts`, `head:true`, scoped by
+  `user_id`) and a first-run checklist (`lib/admin/checklist.ts`) that hides when complete.
+- **Display name asked at registration** (decision for the 0020 finding): `/api/register`
+  requires `name` (<= 80, no `<>`/control chars) and passes it in the signUp metadata, which
+  `handle_new_user()` already reads - no migration. **Accounts created before this still have
+  the email's local part as their name**; the checklist's first item flags it.
+- Task 6.2 (settings fields that cannot persist) was already done: `SettingsInput` carries
+  only persisted fields. Task 6.5 / G22 (tools vs tech-stack) is branch 0026.
+
+Branch `0021` (tenant-onboarding), part 1 - in the working tree, **no migration**. Guided
+tour of the admin with **driver.js** (new dependency, MIT, no runtime deps):
+
+- `Guide` button in the admin sidebar replays the tour for the current page; the dashboard
+  tour also opens once per username per browser (`localStorage admin-tour-seen:<username>`).
+- Copy and routing are pure data in `lib/admin/tours.ts`; steps point at `data-tour="..."`
+  attributes on the menu items, list/row buttons, forms, settings cards and account cards.
+  A step whose element is absent is skipped. `tours.test.ts` fails if a tour names a
+  `data-tour` id that no markup carries, so renaming a button cannot silently break it.
+- driver.js renders descriptions as HTML: tour copy is static text only, never tenant data
+  (a test rejects `<`/`>`). CSP already allows its inline styles (`style-src 'unsafe-inline'`).
+- Not shown on the consent prompt (the panel is not mounted there).
+- Still to do in 0021: real dashboard counts, About-scenes admin, first-run checklist,
+  and the profile-name default (see 0020 note).
+
+Branch `0020` (tenant-metadata-og) - in the working tree, **no migration**. Link
+previews and JSON-LD use only the tenant's own data (G27):
+
+- `lib/tenant-meta.ts` builds title, description, `openGraph`, Twitter card and the
+  Person JSON-LD from the `Profile` and `PLATFORM`; no `SITE`, no default role
+  ("Software Engineer"), no owner image. An empty role is omitted; an empty description
+  becomes "<name>'s portfolio on <platform>". Social links and email in JSON-LD are
+  validated (`safeHttpUrl` / `safeEmail`).
+- Per-tenant card: `(portfolio)/[username]/(site)/opengraph-image.tsx` (name, role,
+  address). An unknown or suspended username gets the platform card, same status.
+- **The root `opengraph-image.tsx` was the operator's card** and every tenant and
+  platform page inherited it. It is now the platform's. The legacy `/about` and `/blog`
+  therefore lose the operator's card until they are deleted.
+- Page titles are short ("Blog"); the layout template adds the name. They used to read
+  "Alice - Blog - Alice".
+- `tenant-isolation.test.ts` now forbids the `SITE` identifier in the tenant tree.
+- **Open, needs a decision (not changed here):** `handle_new_user()` defaults a profile's
+  `name` to the **email local part** when none is given, and that value is now the
+  public title, preview and JSON-LD name of every tenant who never edits it. Verified
+  on a live tenant. Options: default to the username, or ask for a name at signup (0021).
+- `noindex` for empty portfolios stays in 0022 (H8).
+
 Branch `0019` (reconsent-gate) - in the working tree, **no migration**. Accounts whose
 `consent_version` is NULL (everything registered before `0009`, including the
 operator's own) or differs from `CONSENT_VERSION` see only a blocking prompt in
@@ -407,7 +522,7 @@ Dependencies are already installed and shipping weight for nothing:
 
 Covered by [`specs/embedded-tools-platform`](../specs/embedded-tools-platform/requirements.md).
 
-### G4 — `public/models/barong.glb` is 78 MB
+### G4 — `public/models/barong.glb` is 78 MB — ⚠️ MITIGATED 2026-12-20 (0023)
 
 Untracked, so not yet in git history. Committing it would permanently bloat the
 repo and breach Vercel deployment size limits. Must be compressed
@@ -416,33 +531,33 @@ before any commit. Covered by
 [`specs/landing-3d-experience`](../specs/landing-3d-experience/requirements.md),
 Requirement 2.
 
-### G5 — `/blog` and `/blog/[slug]` are `notFound()` stubs
+### G5 — `/blog` and `/blog/[slug]` are `notFound()` stubs — ✅ GONE (0023: the pages and `posts` code were deleted)
 
 Both call `notFound()` with no other body. The `posts` table, the `Post` domain
 type, `getPosts`/`getPostBySlug`, and `getListPosts`/`getPostById` all exist and
 are unreachable from any route.
 
-### G6 — Backup files are inside `tsconfig.json` include
+### G6 — Backup files are inside `tsconfig.json` include — ✅ FIXED 2026-12-20 (0023)
 
 `tsconfig.json` explicitly lists
 `src/components/Elements/ScrollSmooth/index.tsx.bak` and
 `src/app/(portfolio)/[username]/page.tsx.bak` in `include`. The second does not
 exist on `development`. Backup files should be deleted, not type-checked.
 
-### G7 — README is the unmodified `create-next-app` template
+### G7 — README is the unmodified `create-next-app` template — ✅ FIXED 2026-12-20 (0023)
 
 Zero project information, while the admin `SetupNotice`
 (`src/app/admin/layout.tsx`) tells the operator to find the "full walkthrough in
 README.md".
 
-### G8 — `vitest.config.ts` coverage `exclude` list is very wide
+### G8 — `vitest.config.ts` coverage `exclude` list is very wide — ✅ FIXED 2026-12-20 (0023)
 
 All of `src/components/Layouts/**`, `src/lib/admin/**`, `src/lib/supabase/**`,
 every `page.tsx`, and ~20 individual components are excluded. Reported coverage
 describes a small slice of the codebase. Several entries are duplicated
 (`MaskReveal`, `HeroMobile`, `HeroOverlay` appear twice).
 
-### G9 — Contact rate limiting is per-instance in-memory
+### G9 — Contact rate limiting is per-instance in-memory — ✅ FIXED IN CODE 2026-12-20 (0023, needs the env vars)
 
 `src/app/api/contact/route.ts` keeps `hits` in a module-level `Map`. On Vercel
 this resets per cold start and is not shared across instances. The code says so
@@ -763,7 +878,7 @@ and `requireAdmin()` the mutation-level one — neither was weakened.
 Removing it also removed an accident worth knowing about: see
 [G2](#g2--admin-navbar-links-to-pages-that-do-not-exist---mostly-fixed-2026-11-01).
 
-### G16 — Single-owner tables have no owner
+### G16 — Single-owner tables have no owner — ✅ FIXED IN CODE (0023; the tables drop with migration 0011)
 
 `posts` and `site_settings` have no `user_id`. In a many-user product their
 contents belong to nobody in particular:

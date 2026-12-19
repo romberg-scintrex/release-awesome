@@ -3,7 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import type { ToolInput, SettingsInput, ProjectInput, BlogInput } from "@/lib/admin/types";
+import type { ToolInput, SettingsInput, ProjectInput, BlogInput, AboutSceneInput } from "@/lib/admin/types";
+import { MAX_ABOUT_SCENES, validateAboutScene } from "@/lib/admin/about-scene";
 import { getOwnProfile, getBlogById } from "@/lib/admin/queries";
 import { resolvePublishedAt } from "@/lib/admin/publish";
 import { adminPath } from "@/lib/admin/paths";
@@ -52,26 +53,11 @@ async function revalidatePublic() {
 }
 
 // ── Reordering (sets sort_order to match a dragged/swapped display order) ──────
-export type ReorderKind = "projects" | "posts" | "tools";
+export type ReorderKind = "projects" | "tools";
 
 const REORDER_TABLE: Record<ReorderKind, string> = {
   projects: "projects",
-  posts: "posts",
   tools: "tools",
-};
-
-/**
- * Which reorderable tables carry `user_id`.
- *
- * `posts` does not: migration 0005 made projects, testimonials, about_scenes,
- * blogs and tools per-tenant and left `posts` alone as single-owner legacy. Its
- * reorder therefore cannot be ownership-scoped, which is one more reason the
- * blog admin belongs on `blogs` - see .claude/specs/admin-content-crud.
- */
-const REORDER_IS_PER_TENANT: Record<ReorderKind, boolean> = {
-  projects: true,
-  posts: false,
-  tools: true,
 };
 
 /**
@@ -99,25 +85,16 @@ export async function reorderEntities(
   const results = await Promise.all(
     orderedIds.map((id, index) => {
       const q = supabase.from(table).update({ sort_order: index }).eq("id", id);
-      return REORDER_IS_PER_TENANT[kind] ? q.eq("user_id", user.id) : q;
+      return q.eq("user_id", user.id);
     }),
   );
   const failed = results.find((r) => r.error);
   if (failed?.error) return { ok: false, error: failed.error.message };
 
   if (kind === "projects") await revalidatePublic();
-  else if (kind === "posts") await revalidatePosts();
   else await revalidateTools();
   return { ok: true };
 }
-
-async function revalidatePosts() {
-  revalidatePath("/");
-  revalidatePath("/blog");
-  revalidatePath("/blog/[slug]", "page");
-  await revalidateOwnAdmin("/blog");
-}
-
 
 /**
  * `user_id` is set here, not left to RLS.
@@ -141,6 +118,7 @@ function toolToRow(input: ToolInput, userId: string) {
     cover_url: input.coverURL,
     gradient: input.gradient,
     kind: input.kind,
+    surface: input.surface === "stack" ? "stack" : "tool",
     component_key: input.kind === "embedded" ? input.componentKey : null,
     external_url: input.kind === "external" ? input.externalUrl : null,
     featured: input.featured,
@@ -352,13 +330,10 @@ export async function setProjectPublished(
   return { ok: true };
 }
 
-// ─── Blogs (per-tenant; NOT the legacy single-owner `posts`) ─────────────────
+// ─── Blogs (per-tenant) ──────────────────────────────────────────────────────
 
 /**
  * This tenant's blog paths.
- *
- * `revalidatePosts()` above is **not** reusable: it busts the owner's root
- * `/blog` routes, which belong to the legacy single-owner system.
  */
 async function revalidateBlogs(): Promise<void> {
   const own = await getOwnProfile();
@@ -453,5 +428,79 @@ export async function setBlogPublished(
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
   await revalidateBlogs();
+  return { ok: true };
+}
+
+
+// ─── About scenes (per-tenant) ───────────────────────────────────────────────
+
+/** Refreshes the caller's About admin and their public About page. */
+async function revalidateAbout() {
+  const own = await getOwnProfile();
+  if (!own?.username) return;
+  revalidatePath(adminPath(own.username, "/about"));
+  revalidatePath(`/${own.username}/about`);
+}
+
+export async function createAboutScene(input: AboutSceneInput): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+
+  const checked = validateAboutScene(input);
+  if (!checked.ok) return checked;
+
+  // The About page shows three scenes; a fourth would be stored and never seen.
+  const { count } = await supabase
+    .from("about_scenes")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id);
+  if ((count ?? 0) >= MAX_ABOUT_SCENES) {
+    return { ok: false, error: `You can have at most ${MAX_ABOUT_SCENES} scenes. Edit or delete one instead.` };
+  }
+
+  const { error } = await supabase
+    .from("about_scenes")
+    .insert({ user_id: user.id, ...checked.value });
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+export async function updateAboutScene(id: string, input: AboutSceneInput): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+
+  const checked = validateAboutScene(input);
+  if (!checked.ok) return checked;
+
+  const { error } = await supabase
+    .from("about_scenes")
+    .update(checked.value)
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+export async function deleteAboutScene(id: string): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+  const { error } = await supabase.from("about_scenes").delete().eq("id", id).eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+export async function setAboutScenePublished(id: string, published: boolean): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+  const { error } = await supabase
+    .from("about_scenes")
+    .update({ published })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
   return { ok: true };
 }

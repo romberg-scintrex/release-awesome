@@ -2,6 +2,8 @@ import { cache } from "react";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Profile, ProfileStatus, BlogPost, Project, Testimonial, AboutScene, Tool, ToolKind } from "@/lib/types";
+import { isIndexable } from "@/lib/indexing";
+import { resolveSurface } from "@/lib/tool-surface";
 import { mapProjectRow, mapTestimonialRow, mapAboutSceneRow, type ProjectRow, type TestimonialRow, type AboutSceneRow } from "@/lib/queries";
 
 // ─── 4.1  ProfileRow + mapProfileRow ─────────────────────────────────────────
@@ -112,6 +114,7 @@ export interface ToolRow {
   cover_url: string | null;
   gradient: string;
   kind: ToolKind;
+  surface?: string | null;
   component_key: string | null;
   external_url: string | null;
   featured: boolean;
@@ -133,6 +136,7 @@ export function mapToolRow(r: ToolRow): Tool {
     coverURL: r.cover_url,
     gradient: r.gradient,
     kind: r.kind,
+    surface: resolveSurface(r),
     componentKey: r.component_key,
     externalUrl: r.external_url,
     featured: r.featured,
@@ -230,9 +234,13 @@ export const getProjectsByUsername = cache(async (username: string): Promise<Pro
   }
 });
 
-// ─── 4.4  getToolsByUsername ──────────────────────────────────────────────────
+// ─── 4.4  tools and tech stack ────────────────────────────────────────────────
+//
+// One table, two surfaces (G22, migration 0010). The rows are filtered in code
+// rather than in SQL on purpose: before 0010 is applied there is no `surface`
+// column to filter on, and `resolveSurface` infers it instead.
 
-export const getToolsByUsername = cache(async (username: string): Promise<Tool[]> => {
+const publishedToolRows = cache(async (username: string): Promise<Tool[]> => {
   if (!isSupabaseConfigured) return [];
   try {
     const profile = await getProfileByUsername(username);
@@ -244,13 +252,21 @@ export const getToolsByUsername = cache(async (username: string): Promise<Tool[]
       .eq("published", true)
       .order("sort_order", { ascending: true });
     if (error || !data) return [];
-    
-    // Perbaikan: Mapped menggunakan mapToolRow & ToolRow
     return data.map((r) => mapToolRow(r as ToolRow));
   } catch {
     return [];
   }
 });
+
+/** What visitors can use: the /:username/tools catalogue. Never the tech stack. */
+export const getToolsByUsername = cache(async (username: string): Promise<Tool[]> =>
+  (await publishedToolRows(username)).filter((t) => t.surface === "tool"),
+);
+
+/** The tech-stack marquee on /:username. Never the tools catalogue. */
+export const getStackByUsername = cache(async (username: string): Promise<Tool[]> =>
+  (await publishedToolRows(username)).filter((t) => t.surface === "stack"),
+);
 
 /**
  * One published tool of one tenant.
@@ -355,3 +371,91 @@ export const getBlogByUsernameAndSlug = cache(async (username: string, slug: str
     return null;
   }
 });
+
+
+// ─── Indexing: what has content ─────────────────────────────────────────────
+
+/** Tables whose published rows make a portfolio "have content". */
+const CONTENT_TABLES = ["projects", "blogs", "tools", "testimonials", "about_scenes"] as const;
+
+/**
+ * How many published items a tenant has, across projects, posts, tools,
+ * testimonials and About scenes; `null` if any count could not be read.
+ * Never throws. See `lib/indexing.ts` for why `null` is not 0.
+ */
+export const getPublishedItemCount = cache(async (profileId: string): Promise<number | null> => {
+  if (!isSupabaseConfigured) return null;
+  try {
+    const client = anon();
+    const counts = await Promise.all(
+      CONTENT_TABLES.map(async (t) => {
+        const { count, error } = await client
+          .from(t)
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", profileId)
+          .eq("published", true);
+        return error ? null : (count ?? 0);
+      }),
+    );
+    if (counts.some((c) => c === null)) return null;
+    return (counts as number[]).reduce((a, b) => a + b, 0);
+  } catch {
+    return null;
+  }
+});
+
+/** Cap on rows read per table for the sitemap and showcase; far above current scale. */
+const BULK_LIMIT = 5000;
+
+/**
+ * Approved profiles that pass `isIndexable`, newest first, with their published
+ * posts - for the sitemap and the homepage showcase, which must not advertise an
+ * empty or default-named account. Four bulk reads, not one per tenant.
+ * Never throws; returns [] on any failure.
+ */
+export const getIndexableProfiles = cache(
+  async (limit = BULK_LIMIT): Promise<{ profile: Profile; posts: { slug: string; at: string | null }[] }[]> => {
+    if (!isSupabaseConfigured) return [];
+    try {
+      const client = anon();
+      const { data: rows, error } = await client
+        .from("profiles")
+        .select("*")
+        .eq("status", "approved")
+        .order("created_at", { ascending: false })
+        .limit(BULK_LIMIT);
+      if (error || !rows) return [];
+
+      const withContent = new Set<string>();
+      for (const t of CONTENT_TABLES) {
+        const { data, error: e } = await client
+          .from(t)
+          .select("user_id")
+          .eq("published", true)
+          .limit(BULK_LIMIT);
+        if (e) return []; // a partial picture would wrongly hide portfolios
+        for (const r of data ?? []) if (typeof r.user_id === "string") withContent.add(r.user_id);
+      }
+
+      const { data: blogRows } = await client
+        .from("blogs")
+        .select("user_id, slug, published_at")
+        .eq("published", true)
+        .limit(BULK_LIMIT);
+      const postsBy = new Map<string, { slug: string; at: string | null }[]>();
+      for (const b of blogRows ?? []) {
+        const list = postsBy.get(b.user_id as string) ?? [];
+        list.push({ slug: b.slug as string, at: (b.published_at as string | null) ?? null });
+        postsBy.set(b.user_id as string, list);
+      }
+
+      return (rows as ProfileRow[])
+        .map(mapProfileRow)
+        .filter((p) => isIndexable(p, withContent.has(p.id) ? 1 : 0))
+        .slice(0, limit)
+        .map((profile) => ({ profile, posts: postsBy.get(profile.id) ?? [] }));
+    } catch {
+      return [];
+    }
+  },
+);

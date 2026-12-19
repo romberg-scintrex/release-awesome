@@ -1,5 +1,4 @@
 import type { Config } from "tailwindcss";
-import animate from "tailwindcss-animate";
 import forms from "@tailwindcss/forms";
 import typography from "@tailwindcss/typography";
 
@@ -123,7 +122,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [animate, forms, typography],
+  plugins: [forms, typography],
 };
 
 export default config;

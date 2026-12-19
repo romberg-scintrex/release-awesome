@@ -58,6 +58,7 @@ export function TestimonialRowWithActions({ item }: { item: Testimonial }) {
 
   return (
     <div
+      data-tour="testimonial-row"
       className={cn(
         "rounded-2xl border bg-white p-4 dark:bg-ink-900",
         // Keyed off the persisted item, not the `published` toggle below, so a

@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { PortraitCard } from "@/components/Elements/PortraitCard";
 import { AboutScene } from "@/lib/types";
+import { safeHref } from "@/lib/safe-url";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -119,7 +120,10 @@ export function ScrollyTelling({
               className="absolute font-black uppercase text-[24vw] leading-none text-[rgb(var(--fg)/0.04)] dark:text-[rgb(var(--fg)/0.025)] tracking-tighter whitespace-nowrap select-none will-change-transform z-0 pointer-events-none"
               aria-hidden
             >
-              {scenes.map((s) => s.bg_kinetic_text ?? "ENGINEER").join(" · ")}
+              {scenes
+                .map((s) => s.bg_kinetic_text?.trim())
+                .filter(Boolean)
+                .join(" · ")}
             </div>
 
             {/* Container Karakter & Aura */}
@@ -166,9 +170,9 @@ export function ScrollyTelling({
                   <p className="text-[rgb(var(--muted))] text-sm sm:text-base leading-relaxed mb-4">
                     {scenes[0].description}
                   </p>
-                  {scenes[0].button_label && scenes[0].button_url && (
+                  {scenes[0].button_label && safeHref(scenes[0].button_url) && (
                     <a
-                      href={scenes[0].button_url}
+                      href={safeHref(scenes[0].button_url)!}
                       className="inline-block bg-[rgb(var(--accent))] hover:opacity-90 text-[rgb(var(--bg))] font-bold px-6 py-2.5 rounded-xl transition duration-300 shadow-lg shadow-[rgb(var(--accent)/0.25)] text-xs sm:text-sm btn-sheen"
                     >
                       {scenes[0].button_label}
@@ -233,9 +237,9 @@ export function ScrollyTelling({
                   <p className="text-[rgb(var(--muted))] text-sm sm:text-base leading-relaxed mb-4">
                     {scenes[2].description}
                   </p>
-                  {scenes[2].button_label && scenes[2].button_url && (
+                  {scenes[2].button_label && safeHref(scenes[2].button_url) && (
                     <a
-                      href={scenes[2].button_url}
+                      href={safeHref(scenes[2].button_url)!}
                       className="inline-block bg-[rgb(var(--accent))] hover:opacity-90 text-[rgb(var(--bg))] font-bold px-6 py-2.5 rounded-xl transition duration-300 shadow-lg shadow-[rgb(var(--accent)/0.25)] text-xs sm:text-sm btn-sheen"
                     >
                       {scenes[2].button_label}

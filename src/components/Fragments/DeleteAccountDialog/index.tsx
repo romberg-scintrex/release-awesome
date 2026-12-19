@@ -101,6 +101,7 @@ export function DeleteAccountDialog({
     <section
       className="space-y-4 rounded-3xl border border-rose-500/40 bg-white p-6 dark:border-rose-400/30 dark:bg-ink-900"
       aria-labelledby="danger-title"
+      data-tour="account-delete"
     >
       <h2 id="danger-title" className="font-display text-lg font-semibold text-rose-600 dark:text-rose-400">
         Danger zone

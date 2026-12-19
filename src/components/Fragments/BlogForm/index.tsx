@@ -89,6 +89,7 @@ export function BlogForm({
             <label className={labelCls} htmlFor="title">Title</label>
             <input
               id="title"
+              data-tour="form-title"
               className={input}
               value={title}
               onChange={(e) => onTitle(e.target.value)}
@@ -186,6 +187,7 @@ export function BlogForm({
             type="button"
             onClick={() => setPublished((v) => !v)}
             aria-pressed={published}
+            data-tour="form-publish"
             className={cn(
               "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
               published
@@ -218,6 +220,7 @@ export function BlogForm({
       <button
         type="submit"
         disabled={saving}
+        data-tour="form-save"
         className="inline-flex h-11 items-center gap-2 rounded-xl bg-ink-950 px-5 text-sm font-medium text-white transition-colors hover:bg-ink-800 disabled:opacity-60 dark:bg-white dark:text-ink-950 dark:hover:bg-ink-100"
       >
         {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}

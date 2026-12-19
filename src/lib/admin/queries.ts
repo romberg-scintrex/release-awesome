@@ -9,12 +9,11 @@ import { mapBlogPostRow, type BlogPostRow } from "@/lib/queries-by-user";
 import {
   mapProjectRow,
   mapTestimonialRow,
-  mapPostRow,
   mapToolRow,
-  defaultSettings,
+  mapAboutSceneRow,
+  type AboutSceneRow,
 } from "@/lib/queries"
-import { defaultStats } from "@/lib/default";
-import type { Project, Testimonial, SiteSettings, Post, Tool, ProfileStatus, BlogPost } from "@/lib/types";
+import type { Project, Testimonial, SiteSettings, Tool, ProfileStatus, BlogPost, AboutScene } from "@/lib/types";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -199,10 +198,37 @@ export async function getOwnProfile(): Promise<{
   }
 }
 
+/**
+ * What the settings form shows when the profile cannot be read: an empty form,
+ * never the platform operator's details. The old fallback was `defaultSettings`
+ * (the operator's name, email and links), so a failed read pre-filled a tenant's
+ * form with someone else's data - and saving it would have written that into
+ * their own profile.
+ */
+const BLANK_SETTINGS: SiteSettings = {
+  name: "",
+  shortName: "",
+  role: "",
+  university: "",
+  location: "",
+  email: "",
+  url: "",
+  description: "",
+  social: { github: "", linkedin: "", facebook: "", instagram: "" },
+  heroBackURL: null,
+  heroFrontURL: null,
+  heroMobileURL: null,
+  aboutImageURL: null,
+  cvURL: null,
+  homeShowTools: true,
+  homeShowBlog: true,
+  stats: [],
+};
+
 export async function getSettingsForAdmin(): Promise<SiteSettings> {
   try {
     const { supabase, user } = await requireAdmin();
-    if (!user) return defaultSettings;
+    if (!user) return BLANK_SETTINGS;
 
     const { data, error } = await supabase
       .from("profiles")
@@ -210,7 +236,7 @@ export async function getSettingsForAdmin(): Promise<SiteSettings> {
       .eq("id", user.id)
       .maybeSingle();
 
-    if (error || !data) return defaultSettings;
+    if (error || !data) return BLANK_SETTINGS;
 
     const row = data as {
       name: string;
@@ -253,32 +279,11 @@ export async function getSettingsForAdmin(): Promise<SiteSettings> {
       cvURL: row.cv_url,
       homeShowTools: true,
       homeShowBlog: true,
-      stats: defaultStats,
+      stats: [],
     };
   } catch {
-    return defaultSettings;
+    return BLANK_SETTINGS;
   }
-}
-
-export async function getListPosts(): Promise<Post[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("posts")
-    .select("*")
-    .order("sort_order", { ascending: true })
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
-  return (data ?? []).map(mapPostRow);
-}
-
-export async function getPostById(id: string): Promise<Post | null> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("posts")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
-  return data ? mapPostRow(data) : null;
 }
 
 export async function getListTools(): Promise<Tool[]> {
@@ -332,4 +337,96 @@ export async function getBlogById(id: string): Promise<BlogPost | null> {
     .eq("user_id", uid)
     .maybeSingle();
   return data ? mapBlogPostRow(data as BlogPostRow) : null;
+}
+
+// ─── Dashboard counts ────────────────────────────────────────────────────────
+
+export interface Count {
+  total: number;
+  published: number;
+}
+export interface DashboardCounts {
+  projects: Count;
+  blogs: Count;
+  tools: Count;
+  testimonials: Count;
+  aboutScenes: Count;
+}
+
+const EMPTY: Count = { total: 0, published: 0 };
+const COUNTED = ["projects", "blogs", "tools", "testimonials", "about_scenes"] as const;
+
+/**
+ * The signed-in tenant's own row counts. `head: true` returns no rows, only the
+ * count, and every query is filtered by `user_id` explicitly (see `ownerId`):
+ * an unfiltered count would include every other tenant's published rows.
+ * A failed count reads as 0 rather than breaking the dashboard.
+ */
+export async function getDashboardCounts(): Promise<DashboardCounts> {
+  const uid = await ownerId();
+  const none: DashboardCounts = {
+    projects: EMPTY,
+    blogs: EMPTY,
+    tools: EMPTY,
+    testimonials: EMPTY,
+    aboutScenes: EMPTY,
+  };
+  if (!uid) return none;
+
+  const supabase = await createClient();
+  const count = async (table: string, onlyPublished: boolean): Promise<number> => {
+    let q = supabase.from(table).select("id", { count: "exact", head: true }).eq("user_id", uid);
+    if (onlyPublished) q = q.eq("published", true);
+    const { count: n, error } = await q;
+    return error ? 0 : (n ?? 0);
+  };
+
+  const pairs = await Promise.all(
+    COUNTED.map(async (t) => [t, { total: await count(t, false), published: await count(t, true) }] as const),
+  );
+  const by = Object.fromEntries(pairs) as Record<(typeof COUNTED)[number], Count>;
+  return {
+    projects: by.projects,
+    blogs: by.blogs,
+    tools: by.tools,
+    testimonials: by.testimonials,
+    aboutScenes: by.about_scenes,
+  };
+}
+
+// ─── About scenes ────────────────────────────────────────────────────────────
+
+export interface AdminAboutScene extends AboutScene {
+  published: boolean;
+}
+
+function mapAdminScene(r: AboutSceneRow & { published?: boolean | null }): AdminAboutScene {
+  return { ...mapAboutSceneRow(r), published: r.published !== false };
+}
+
+/** This tenant's scenes, drafts included, in page order. */
+export async function getListAboutScenes(): Promise<AdminAboutScene[]> {
+  const uid = await ownerId();
+  if (!uid) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("about_scenes")
+    .select("*")
+    .eq("user_id", uid)
+    .order("scene_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  return (data ?? []).map((r) => mapAdminScene(r as AboutSceneRow));
+}
+
+export async function getAboutSceneById(id: string): Promise<AdminAboutScene | null> {
+  const uid = await ownerId();
+  if (!uid) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("about_scenes")
+    .select("*")
+    .eq("user_id", uid)
+    .eq("id", id)
+    .maybeSingle();
+  return data ? mapAdminScene(data as AboutSceneRow) : null;
 }

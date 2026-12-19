@@ -164,25 +164,3 @@ describe("owner scoping across the other admin reads", () => {
     },
   );
 });
-
-describe("the public read it must not be confused with", () => {
-  it("getTestimonials filters to published=true", async () => {
-    const { getTestimonials } = await import("@/lib/queries");
-    const result = await getTestimonials();
-
-    expect(publicMock.eqCalls).toContainEqual(["published", true]);
-    expect(result).toHaveLength(1);
-    expect(result[0].published).toBe(true);
-  });
-
-  it("hides the draft that the admin read surfaces", async () => {
-    const { getTestimonials } = await import("@/lib/queries");
-    const { getListTestimonials } = await import("./queries");
-
-    const publicIds = (await getTestimonials()).map((t) => t.id);
-    const adminIds = (await getListTestimonials()).map((t) => t.id);
-
-    expect(adminIds).toContain("t2");
-    expect(publicIds).not.toContain("t2");
-  });
-});

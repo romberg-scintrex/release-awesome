@@ -59,6 +59,7 @@ function makeRequest(body: Record<string, unknown>, ip?: string): Request {
 
 const VALID = {
   username: "dimasyudhana",
+  name: "Dimas Y",
   email: "dimas@example.com",
   password: "a-good-password",
   consent: true,
@@ -187,7 +188,7 @@ describe("POST /api/register", () => {
       // normalised, and in raw_user_meta_data where handle_new_user reads it,
       // together with the consent record the trigger requires
       options: {
-        data: { username: "dimasyudhana", consent: true, consent_version: CONSENT_VERSION },
+        data: { username: "dimasyudhana", name: "Dimas Y", consent: true, consent_version: CONSENT_VERSION },
       },
     });
   });
@@ -272,5 +273,27 @@ describe("POST /api/register", () => {
     const res = await POST(makeRequest(VALID));
     expect(res.status).toBe(502);
     err.mockRestore();
+  });
+});
+
+
+describe("display name", () => {
+  it("is required: without it nothing is created", async () => {
+    for (const name of [undefined, "", "   ", 5]) {
+      const res = await POST(makeRequest({ ...VALID, name }));
+      expect(res.status).toBe(422);
+    }
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it.each(["<script>", "a\u0007b", "x".repeat(81)])("refuses %j", async (name) => {
+    const res = await POST(makeRequest({ ...VALID, name }));
+    expect(res.status).toBe(422);
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it("is trimmed, collapsed and passed to the database as the name", async () => {
+    await POST(makeRequest({ ...VALID, name: "  Jane    Doe " }));
+    expect(signUp.mock.calls[0][0].options.data.name).toBe("Jane Doe");
   });
 });

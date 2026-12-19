@@ -37,11 +37,12 @@ describe("admin navigation", () => {
     }
   });
 
-  it("does not link to the surfaces that are still deferred", () => {
-    // The About pair has no page yet, so a link to it is still a trap.
+  it("does not link to the old About pair, which never had pages", () => {
+    // About is now a single section at /about (scenes); the section1/2 pair stays absent.
     for (const sub of ["/about/section1", "/about/section2"]) {
       expect(SUBS).not.toContain(sub);
     }
+    expect(SUBS).toContain("/about");
   });
 
   it("links to Projects and Blog, whose pages exist", () => {

@@ -10,6 +10,7 @@ const config = [
   {
     ignores: [
       ".next/**",
+      "coverage/**",
       "node_modules/**",
       ".rembg-venv/**",
       "public/**",
