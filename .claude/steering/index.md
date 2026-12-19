@@ -1,11 +1,15 @@
 # Steering Index
 
-**next-0000 is a multi-tenant portfolio platform.** Anyone registers, and each
-approved user gets a portfolio at `/:username` plus an admin panel. The root is
+**next-0000 is a multi-tenant portfolio platform.** Anyone registers and is live
+immediately — no review — with a portfolio at `/:username` and an admin panel at
+`/:username/admin`. Registration records consent, and an owner can delete their
+own account permanently. The root is
 the platform's own surface — homepage, registration, sign-in. There can be many
 users.
 
-The running code is not there yet. [product.md](./product.md) states the target
+The running code is not there yet — three properties are false today (instant
+onboarding, per-username admin, portfolio made only of the tenant's data); see
+[current-state.md](./current-state.md#direction-change--2026-12-19-self-service-instant-per-username). [product.md](./product.md) states the target
 and marks the gap; [current-state.md](./current-state.md) says exactly where the
 code stands.
 
@@ -24,6 +28,7 @@ works*; the code is the ground truth for *what it currently does*.
 | 5 | [structure.md](./structure.md) | You are creating a new file and need to know where it goes. |
 | 6 | [decisions.md](./decisions.md) | You disagree with how something is built, or are about to change it. |
 | 7 | [workflow.md](./workflow.md) | You are starting a feature. The spec-driven loop this repo uses. |
+| 8 | [priorities.md](./priorities.md) | You are choosing **what to do next**. Every open gap ranked Critical / High / Medium / Small, with effort and order. |
 
 ## Relationship to `.kiro/`
 

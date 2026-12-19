@@ -69,9 +69,9 @@ completeness test from the first commit.
     - Validate `component_key` with `isToolComponentKey()` before passing it to `ToolEmbed`
     - _Requirements: 1.5, 3.2, 3.3, 3.5, 3.6, 3.7, 3.8, 3.9_
     - Needed a read that did not exist: **`getToolByUsernameAndSlug()`**. `tools` is unique on `(user_id, slug)`, not on `slug` alone, so the existing single-owner `getToolBySlug()` would have returned **a different tenant's tool** for the same slug.
-    - It resolves through `getProfileByUsername`, so the approval gate applies for free.
+    - It resolves through `getProfileByUsername`, so the suspension gate applies for free.
     - An `external` tool `notFound()`s here: the index links straight out, so reaching this URL means a stale link or a hand-typed slug.
-    - `generateMetadata` returns `{}` when either lookup fails, keeping an unapproved tenant indistinguishable from an unknown one.
+    - `generateMetadata` returns `{}` when either lookup fails, keeping a suspended tenant indistinguishable from an unknown one.
 
 - [x] 4. The nine tools
   - Each: `"use client"`, browser-only, inline error messages, keyboard-operable, labelled controls, project token styling, plus a co-located test with one valid and one malformed input.

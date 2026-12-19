@@ -1,5 +1,16 @@
 # Tasks — Platform Homepage & Signup
 
+> **⚠️ Partly superseded 2026-12-19.** The approval model in this spec —
+> `pending`/`approved`/`rejected`, `PendingNotice`, the anonymous-RLS narrowing,
+> and manual approval in the dashboard — is replaced by
+> [ADR-020](../../steering/decisions.md#adr-020--open-registration-instant-publication-no-review)
+> and [`specs/instant-tenant-portfolio`](../instant-tenant-portfolio/requirements.md).
+> Everything else here (homepage, username policy, sign-in relocation, Casbin
+> removal, tenant-correct contact delivery) **stands**. Where this document and
+> ADR-020 disagree, ADR-020 wins. The tasks below are left as the record of what
+> was built; the ones that built approval are marked ~~struck~~ and are undone by
+> `instant-tenant-portfolio` tasks 1–3.
+
 Strict order: merge `0010` → database → shared username module → registration →
 approval gating → root surface → Casbin removal → contact → verification.
 
@@ -71,7 +82,7 @@ irreversible in effect — the owner's content must already be reachable at
     - Insert with `status = 'pending'`
     - Replace the unique index with one on `lower(username)`
     - _Requirements: 3.1, 3.2, 3.5, 3.7, 3.8, 5.2_
-  - [x] 1.5 Narrow anonymous RLS to approved profiles
+  - [x] 1.5 Narrow anonymous RLS to approved profiles — _the narrowing stays; the meaning of `approved` becomes “not suspended”_
     - `profiles`: anon select `using (status = 'approved')`
     - `projects`, `testimonials`, `about_scenes`, `blogs`: anon select requires `published = true` **and** an `exists` join proving the owner is approved
     - Use the real policy names from task 0.4
@@ -182,7 +193,7 @@ irreversible in effect — the owner's content must already be reachable at
     - 10 tests in `src/lib/supabase/middleware.test.ts` pin the exact targets, including that an anonymous `/admin/login` passes through, that no extra parameter leaks into the login URL, and that the auth server is never called when Supabase is unconfigured.
     - **`SiteFrame` now renders `/login` and `/register` bare**, as it already did for `/admin`. They are self-contained pages that link only to each other, so the public navbar, footer, custom cursor, smooth scroll and command palette would all have been weight with nothing to do.
 
-- [x] 5. Approval gating
+- [x] 5. ~~Approval gating~~ — **superseded 2026-12-19, undone by instant-tenant-portfolio tasks 1–3**
   - [x] 5.1 Build `PendingNotice`
     - States the current status and what happens next; does not block the CMS
     - _Requirements: 5.8, 5.9_
@@ -378,7 +389,7 @@ Also worth knowing before editing the file:
     - **The mechanical half is done.** `src/lib/routes.test.ts` asserts every root static segment is present in `reserved_usernames`, so no username that would shadow one can be allocated; the build manifest confirms all 23 routes resolve.
     - What needs a database is the live half: register a tenant, then confirm the platform paths still win. Static-beats-dynamic is documented Next.js behaviour, so this is a confirmation rather than an open question.
     - **Confirmed 2026-11-01 with a real tenant present.** `/`, `/register`, `/login`, `/admin`, `/admin/login`, `/about` and `/contact` all resolved to their platform pages while `/dimasyudhana` resolved as a tenant, so the static segments do win. What remains is only the hostile-username half, which is task 9.2 — and that cannot be done against a **production** database, since it would create real `auth.users` rows that nobody can take back.
-  - [ ] 9.4 Manual: approval lifecycle
+  - [ ] 9.4 ~~Manual: approval lifecycle~~ — superseded; replaced by instant-tenant-portfolio 11.2–11.3
     - Register → `/admin` shows `PendingNotice`, portfolio 404s → approve → portfolio live → set `rejected` → portfolio 404s again, sign-in still works
     - _Requirements: 5.3, 5.7, 5.8_
   - [x] 9.5 Update steering docs in the same change

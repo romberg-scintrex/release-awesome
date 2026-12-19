@@ -6,8 +6,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Project context
 
-**next-0000 is a multi-tenant portfolio platform.** Anyone registers; each
-approved user gets a portfolio at `/:username` plus an admin panel. The root
+**next-0000 is a multi-tenant portfolio platform.** Anyone registers and is live
+immediately — no review — with a portfolio at `/:username` and an admin panel at
+`/:username/admin`. The root
 serves the platform itself — homepage, registration, sign-in — not any one
 person's portfolio. Many users.
 
@@ -16,6 +17,22 @@ applied to the live project, so the tenant surface is real: `/dimasyudhana` and
 its sub-routes serve, and the root is the platform homepage. Read
 `.claude/steering/product.md` for the target and `current-state.md` for what is
 still missing **before** assuming what a route does.
+
+Rules that override older docs and older code:
+
+- **No signup approval, no review step** (ADR-020). Do not add one, and do not
+  write copy that implies one.
+- The admin panel is `/:username/admin` (ADR-021). The URL is an address, never
+  authority: scope every read and write by the session.
+- No tenant route may render a value belonging to the platform owner.
+- Registration requires recorded consent, enforced in `handle_new_user()` —
+  not only in the form (ADR-022).
+- An owner can permanently delete their own account and only their own
+  (ADR-023). **Deletion code is built and tested on a Supabase branch only**;
+  never against the production project.
+- Job recommendations (ADR-024/025) fetch third-party URLs and send text to an
+  AI model. **Only `lib/jobs/fetch-guard.ts` may fetch a tenant- or page-derived
+  URL, and the model never receives a tenant's name, email, bio or content.**
 
 Authoritative context lives in [`.claude/steering/`](.claude/steering/index.md).
 Read it before writing code — it is maintained; comments and older docs are not.

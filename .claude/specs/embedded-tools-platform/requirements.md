@@ -159,7 +159,7 @@ the tools they publish, because none of them is reachable today.
 >   tenant segment, so `ROOT_STATIC_SEGMENTS` is untouched.
 > - **`getToolsByUsername()` already exists** in `queries-by-user.ts`, already
 >   filters `user_id` and `published`, and already resolves through
->   `getProfileByUsername` — which carries the approval gate, so an unapproved
+>   `getProfileByUsername` — which carries the live/suspended gate, so a suspended
 >   tenant's tools are hidden without any extra check.
 
 #### Acceptance Criteria
@@ -172,7 +172,7 @@ the tools they publish, because none of them is reachable today.
    the slug is unique only within one tenant and the existing
    `getToolBySlug()` is a single-owner lookup that would resolve another
    tenant's tool.
-4. WHEN the username does not resolve, is unapproved, or the slug does not
+4. WHEN the username does not resolve, is suspended, or the slug does not
    match one of that tenant's published tools THEN the page SHALL call
    `notFound()`.
 5. WHEN a Tool_Row has `kind: "external"` THEN the Tools_Index entry SHALL

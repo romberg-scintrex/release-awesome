@@ -9,6 +9,148 @@ by reading the tree and running the full gate.
 
 ---
 
+## Direction change — 2026-12-19: self-service, instant, per-username
+
+The target is now stated as three testable properties. Everything below is
+measured against them, not against the older waitlist model.
+
+1. **Instant onboarding.** A visitor registers at the root and, in the same
+   flow, lands in *their own* admin panel with a live portfolio. No review —
+   [ADR-020](./decisions.md#adr-020--open-registration-instant-publication-no-review).
+2. **Per-username admin, hard isolation.** The panel is at `/:username/admin`, and
+   no signed-in user can open, read, or write another's —
+   [ADR-021](./decisions.md#adr-021--the-admin-panel-lives-under-the-tenants-own-path).
+3. **The portfolio is 100% the tenant's data.** Header, footer, hero, and body
+   all come from what that tenant entered in their admin panel. Nothing — not a
+   name, an email, a photo, a marquee line, a blog slide — comes from the
+   platform owner.
+
+Specified in [`specs/instant-tenant-portfolio`](../specs/instant-tenant-portfolio/requirements.md).
+The gaps it closes, found by tracing each property through the code, are G24–G37 and G56 here, and G38–G46 [below](#consent-privacy-and-deletion--2026-12-20).
+**Severity is relative to the three properties**, not to the old model.
+
+### Property 3 is currently false — G24 and G25 are the headline
+
+| # | Gap | Evidence | Severity |
+|---|-----|----------|----------|
+| **G24** | **Every tenant's footer, command palette and hero fall back to the owner's identity.** `SiteFrame` is mounted in the **root** layout, but `ProfileProvider` is mounted in `[username]/layout.tsx` — *below* it. `useProfile()` inside `SiteFrame` therefore always returns `undefined` on a tenant page, and `Footer` evaluates `profile?.name ?? settings.name` against `getSettings()`, i.e. the owner's `site_settings` row: **name, email, four social links, description**. `CommandPalette`, `MaskReveal`, `HeroMobile` and `HeroOverlay` read `useSettings()` the same way. | `app/layout.tsx:88`, `SiteFrame/index.tsx:35`, `Footer/index.tsx:15-24`, `MaskReveal/index.tsx:25-29` | 🔴 high — directly violates property 3, and a visitor to a brand-new tenant sees *someone else's* contact details |
+| **G25** | **Hard-coded owner strings in the hero.** `TEXT_LINE1` (`"GREGORIUS DIMAS A YUDHANA"`), `TEXT_LINE2` (the owner's skill list) and `ROLES` (`Software Engineer / Golang Developer / Next JS Developer`) are module constants rendered on every tenant's hero. `profile.heroBackURL ?? "/images/p3.webp"` and `…heroFrontURL ?? "/images/p2.avif"` fall back to **the owner's portrait files**. | `lib/utils.ts:29-35`, `MaskReveal`, `HeroOverlay`, `HeroMobile`, `[username]/page.tsx:62-77` | 🔴 high |
+| **G26** | **The "Writing" section of every tenant home page is the owner's seed slides.** `[username]/page.tsx` passes `defaultSlides` from `lib/default.ts`. It should render that tenant's published `blogs`. | `[username]/page.tsx:8,97` | 🔴 high |
+| **G27** | **Tenant OG/metadata fall back to the owner.** `siteName: SITE.name`, `SITE.description`, and the `/opengraph-image` fallback are the owner's. A tenant with no description shares a link that says it belongs to someone else. | `[username]/layout.tsx:24-51`, `app/opengraph-image.tsx` | 🟠 medium |
+| **G28** | **A new tenant starts as a blank page.** `handle_new_user` inserts only `id, username, name, email`; `role`, `description`, `location`, socials, hero images are empty strings/null. Combined with G24/G25 the empty fields are *filled with the owner's data* rather than shown as empty. Needs an explicit empty-state design plus a first-run checklist in the admin. | `0006…sql:197` | 🟠 medium |
+| **G29** | **Some content cannot be edited at all.** `about_scenes` has no admin page (`/admin/about/*` is still "unbuilt and deliberately unlinked"), so `/:username/about` is un-authorable. `SettingsInput.stat`, `homeShowTools`, `homeShowBlog` and `url` cannot persist (G21). The portfolio cannot be "per the admin input" where there is no input. | G2, G21 | 🟠 medium |
+
+### Property 2 — isolation by path does not exist yet
+
+| # | Gap | Evidence | Severity |
+|---|-----|----------|----------|
+| **G30** | **The admin panel is at `/admin`, not `/:username/admin`, and nothing compares a path to a session.** Isolation today is a *property of the data layer* (every read filters `user_id = auth.uid()`; RLS agrees). That is sound — and it is the layer ADR-021 keeps as the real boundary — but there is no route-level guard, no tenant-named URL, and no test that user A requesting user B's admin path is turned away. | `src/app/admin/**`, `lib/supabase/middleware.ts` | 🔴 high — the stated requirement |
+| **G31** | **24 files hard-code `"/admin…"`** — the navbar, every form's redirect/revalidate, `safe-redirect.ts`'s default, `RegisterForm`'s post-signup `router.push("/admin")`, `PendingNotice`. All must become username-aware, and `AdminNavbar/index.test.ts`, which checks hrefs against the filesystem, must follow. | `grep '"/admin' src` | 🟠 medium (mechanical, large) |
+| **G32** | **Admin dashboard counts are literals.** `admin/page.tsx` renders `10 / 6 / 4 / 3` for projects, posts, tools and testimonials for *every* tenant. **"View site" links to `/`**, not the tenant's portfolio. | `admin/page.tsx:15-50`, `admin/layout.tsx` | 🟠 medium — looks like cross-tenant leakage even though it is not |
+| **G33** | **`posts` and `site_settings` remain unscoped** (G16/G20). `getListPosts`, `getPostById` and `reorderEntities("posts")` have no ownership filter. Reachable only through legacy paths now, but a tenant-isolation claim with a known unscoped table in the write path is not a claim worth making. Delete the legacy path — G23. | `lib/admin/queries.ts:236-253`, `admin/action.ts:50-96` | 🟠 medium |
+| **G37** | **A tenant can rewrite their own `status` and `username` directly.** `profiles_auth_update` is `using (auth.uid() = id) with check (auth.uid() = id)` with **no column restriction**, and every signed-in browser holds the anon key plus their JWT. A `PATCH /rest/v1/profiles?id=eq.<me>` with `{"status":"approved"}` self-approves under today's model, and under the new one lets a *suspended* tenant undo their own takedown. `{"username":"admin"}` renames to a reserved word — `handle_new_user` only runs on **insert**, so the reserved list is not consulted — silently shadowing a route, and breaks invariant 24 and every bookmark. The admin form not offering these fields is not a control. | `0005…sql:72-74`, no column grants in `0006` | 🔴 high — exists **today**, in production, independent of this change |
+| **G56** | **Any registered user can overwrite the owner's `site_settings` and rewrite or delete every `posts` row.** `0001`/`0002` created write policies `for insert/update to authenticated with check (true)` on both tables (`posts` also `for delete … using (true)`) — written when "authenticated" meant one admin. `0005` re-did the policies for `projects`, `testimonials`, `about_scenes`, `blogs`, `tools` and `storage.objects`, and **never touched these two** (grep of `0005`/`0006` for either table's policies is empty). Registration is open, so *authenticated* now means *anyone who signs up*. A single PostgREST `PATCH /rest/v1/site_settings` with their own JWT rewrites the name, email, socials and hero images that the root layout feeds into **every tenant's footer, palette and hero** (G24) — site-wide defacement and a phishing channel from one account. *Read from the migration files; confirm against the live project with `select * from pg_policies where tablename in ('site_settings','posts')` — dashboard edits would not show in the repo.* | `0001-init.sql:140-145`, `0002_blog_tools_about.sql:87-93`, nothing in `0005`/`0006` | 🔴 **critical** — live, one request, no skill needed |
+
+### Property 1 — the approval model is still wired in end to end
+
+| # | Gap | Evidence | Severity |
+|---|-----|----------|----------|
+| **G34** | **Approval is built, applied to the live database, and contradicts the goal.** `0006` set `profiles.status` default `'pending'` and narrowed anonymous RLS to `status = 'approved'` — **in production**. A user who registers today gets a 404 at their own `/:username`, a `PendingNotice` in the admin, and sign-up copy saying a person reviews them. Sites of the lie: `register/page.tsx:22`, `PlatformHome/index.tsx:75-76` ("Go live once reviewed — Every new portfolio is checked by a person before it is public."), `PendingNotice`, `getProfileByUsername`'s status gate, `toProfileStatus` defaulting to `"pending"`, `ProfileStatus` type. A forward migration `0007` is required — `0006` cannot be edited. | see ADR-020 | 🔴 high |
+| **G35** | **"Immediate access" depends on an operator setting.** If Supabase Auth has *Confirm email* enabled, `signUp` returns no session and `POST /api/register` replies `confirmEmail: true` — the user is **not** signed in and reaches no admin. This cannot be fixed in code, and nothing in the repo records what the live project's setting is. **Verify it before anything else in this section.** | `api/register/route.ts:136-139` | 🔴 high — blocks property 1 outright |
+| **G36** | **No abuse story survives removing review.** Without a human gate, spam and squatting rely on Turnstile and a per-instance in-memory rate limit (G9). There is no `noindex` for empty portfolios, no sitemap/robots, and the takedown switch is undocumented. See ADR-020 *Consequences*. | `api/register/route.ts`, no `robots.ts` | 🟡 accepted risk, mitigations in spec |
+
+### Gaps in the documentation itself
+
+These are errors in this `.claude/` tree, found while tracing the above. Several
+were fixed in this change; the rest are called out so they are not trusted.
+
+- `product.md` and `architecture.md` described `/:username` as gated by
+  approval throughout (invariant 18, the state diagram, the routing diagram, the
+  registration sequence). Rewritten.
+- `current-state.md` (below) still says task 6.4 is "blocked on 0.3" and lists
+  `/about`, `/contact`, `/blog` as live root routes; both were completed in
+  commit `956834b`. The route inventory is from 2026-11-01 and predates it.
+- `structure.md`'s tree predates the whole multi-tenant move: it shows
+  `src/app/about/`, `contact/`, `blog/` at the root and no `(portfolio)` group, no
+  `register`, `login`, `api/register`, `queries-by-user.ts`, `username.ts`,
+  `rate-limit.ts`, `turnstile.ts`, `safe-redirect.ts`, `routes.ts`.
+- `product.md` claimed migrations were unapplied. They were applied and verified
+  (`fbd1604`); G17's consequences table is historical.
+- `platform-homepage-signup` tasks 5.x, 9.4 and Requirement 5 specify the
+  approval model and are now **superseded**, not merely old — see that spec's
+  banner.
+- `specs/README.md` listed `landing-3d-experience` as depending on task 6 and
+  `admin-content-crud` as having "tasks 2+ need re-baseline"; the latter is 32 of
+  36 done.
+
+### Order of work
+
+G37 and G35 first — G37 because it is a live privilege-escalation hole and a one-trigger fix, G35 because it is a dashboard toggle that gates everything — then G34 (the
+migration and removal of the gate — until it lands, nobody can see their own
+portfolio), then G24–G26 (the owner-identity leaks, which are visible to every
+visitor the moment tenants can be seen), then G30–G32 (the path move), then the
+rest. The tasks are in
+[`specs/instant-tenant-portfolio/tasks.md`](../specs/instant-tenant-portfolio/tasks.md).
+
+## Consent, privacy and deletion — 2026-12-20
+
+Two requirements added to the direction above: **consent at registration**
+([ADR-022](./decisions.md#adr-022--explicit-consent-at-registration-and-a-privacy-contact))
+and **permanent self-service account deletion**
+([ADR-023](./decisions.md#adr-023--self-service-permanent-account-deletion)).
+Nothing for either exists in the code. Verified by grep: no `terms`/`privacy`
+route, no consent field, no `deleteUser`, no `resetPasswordForEmail`, no
+`updateUser`.
+
+| # | Gap | Evidence | Severity |
+|---|-----|----------|----------|
+| **G38** | **Every registration control can be bypassed by calling Supabase directly.** The anon key is public, so any client can call `auth.signUp` with arbitrary metadata, skipping the honeypot, per-IP limit, Turnstile and **any consent checkbox** added to the form. Only `handle_new_user()` runs regardless — which is why ADR-022 puts consent enforcement there, and why Supabase's own CAPTCHA protection should be enabled. *Reasoned from the architecture; not exercised against the project.* | `api/register/route.ts`, `0006…sql §5` | 🔴 high — makes the consent requirement unenforceable if done in the form |
+| **G39** | **No consent is captured, and there are no terms.** `/terms` and `/privacy` do not exist as routes (both are already reserved usernames), the register form has no checkbox, and `profiles` has no `consented_at` / `consent_version`. | `RegisterForm`, `app/` | 🔴 high — the requirement |
+| **G40** | **There is no way to contact the system administrator.** Commit `956834b` deleted the root `/contact` and `PendingNotice` dropped its contact link, on the reasoning (ADR-015) that the platform needs no contact route. `POST /api/contact` still handles the platform-level form via `CONTACT_TO_EMAIL`, but no page posts to it. A user with inaccurate data has nowhere to go. | `956834b`, `api/contact/route.ts:60-66` | 🔴 high — the requirement |
+| **G41** | **Existing accounts have never consented.** Every profile created before this change — including live tenants — has no record. They need a re-consent prompt, and "consent" must not be silently backfilled as given. | `profiles` | 🟠 medium |
+| **G42** | **No way to delete an account, and the obvious implementation would leak files.** FKs cascade correctly (`auth.users → profiles → projects/testimonials/about_scenes/blogs/tools`, all `on delete cascade`), but **`storage.objects` is not part of that chain**: a deleted tenant's uploads under `media/{uid}/` would remain, public, with no owner. | `0005_multi_tenant.sql:26,110-112,199,325,384` | 🔴 high — the requirement |
+| **G43** | **The first deletion code in a repo that forbids deleting on production.** AGENTS.md: *do not delete anything* on the live project. This feature must be built and tested on a Supabase branch; production is exercised once, by the operator, with a throwaway account. | AGENTS.md | process |
+| **G44** | **No password reset and no email/password change.** Nothing calls `resetPasswordForEmail` or `updateUser`. A user who forgets their password is locked out for good — and cannot re-authenticate to delete their account. The login-email is also the contact-delivery address (`auth.users.email`), so a wrong or abandoned address silently loses every message. "Correct my data" for these two fields can only go through the contact channel. | `login/page.tsx`, grep | 🟠 medium |
+| **G45** | **A deleted username is immediately claimable.** A stranger can take `/alice` and inherit its inbound links. Accepted in ADR-023 and disclosed in the dialog; a hold period would need a tombstone table. | — | 🟡 accepted |
+| **G46** | **"Permanent" is not quite.** Provider backups/PITR retain data; sent contact emails cannot be recalled; the consent record is deleted with the profile. The privacy text must say so. | ADR-023 | 🟡 disclosure |
+
+### Order of work, revised
+
+G37, G35 → **G38/G39 (the trigger enforces consent at the same time `0007` is
+written, so they ship in one migration)** → G34 → G40 (restore `/contact`, a small
+page; do it with G39 so the consent text has somewhere to link) → G24–G26 →
+G30–G32 → **G42 (deletion, on a branch)** → G41 → the rest. G44 is not in scope
+here but should be scheduled: deletion's password check and the privacy contact
+both lean on its absence.
+
+## Job recommendations — 2026-12-20
+
+New feature, specified in [`specs/job-recommendations`](../specs/job-recommendations/requirements.md)
+under [ADR-024](./decisions.md#adr-024--job-recommendations-crawl-once-match-per-tenant-opt-in)
+and [ADR-025](./decisions.md#adr-025--the-crawler-fetches-only-what-a-guard-allows-and-treats-pages-as-hostile).
+**None of it exists.** The gaps below are what the feature stands on; each was
+checked in the tree, not assumed.
+
+| # | Gap | Evidence | Severity |
+|---|-----|----------|----------|
+| **G47** | **There is no skills model.** `profiles` has no skills column; the only signal is `projects.technologies` (per project) and the `tools` rows — and `tools` currently holds the owner-style tech stack with the two-meanings problem of [G22](#g22--the-tools-table-means-two-different-things). Matching on inferred skills would silently change what a model sees. A tenant-owned, editable list is required. | `lib/types.ts:35`, G22 | 🟠 prerequisite |
+| **G48** | **No scheduler, no queue, no `vercel.json`.** A crawl cannot run inside a request. Nothing in the repo can run work on a timer or retry a failed batch. | `architecture.md` "no queue"; no cron config | 🔴 prerequisite |
+| **G49** | **No AI integration.** No SDK, no key, no budget, no prompt-injection handling anywhere in the tree. The model sees untrusted web text; that has to be designed, not bolted on (ADR-025). | grep: no `anthropic` | 🔴 prerequisite |
+| **G50** | **Outbound email to tenants is not production-ready.** A recurring digest needs a verified Resend domain — [task 8.0 of `platform-homepage-signup`](../specs/platform-homepage-signup/tasks.md), still open, and `onboarding@resend.dev` only delivers to the account owner. It also needs a one-click unsubscribe, which does not exist. | `api/contact/route.ts`, task 8.0 | 🔴 prerequisite |
+| **G51** | **The service-role key gains a fourth consumer** (cron routes), and a *background* one: it runs with no user session. Every query in the matcher must be scoped by `user_id` explicitly because RLS does not apply to it — the same trap G20 documented. | G20 | 🟠 medium |
+| **G52** | **SSRF and prompt injection are new attack surfaces.** The platform has never fetched a URL it did not hard-code. | ADR-025 | 🔴 high if built naively |
+| **G53** | **Third-party terms.** Many job boards forbid automated access. "Any website" cannot mean "regardless of its terms". The operator owns which sources are enabled and must read their terms; this repo only enforces `robots.txt`. | ADR-024 | 🟠 process |
+| **G54** | **New processor, new disclosure.** Skills and locations go to an AI provider. Privacy text, a feature-specific opt-in, and a withdrawal path (turn off ⇒ stop processing and drop matches) are required; ADR-022's consent does not cover it. | ADR-022 | 🟠 process |
+| **G55** | **The admin navbar has no notification affordance.** No badge, no inbox, no unread state anywhere in the admin. | `AdminNavbar` | 🟡 small |
+
+**Dependencies on other specs.** The admin page lives at `/:username/admin/jobs`,
+so it needs [`instant-tenant-portfolio`](../specs/instant-tenant-portfolio/tasks.md)
+groups 5 (admin path) and 10 (so deletion provably reaches these tables). It does
+**not** need groups 4 or 6. If the path move slips, build against `/admin/jobs` and
+let task 5.3 of that spec carry it over.
+
+---
+
 ## Build health
 
 **Green as of 2026-11-01**, on `development` @ `efa8456`, after `npm install`
@@ -97,7 +239,7 @@ The build output confirms the gaps catalogued below:
 |-------|-----------|
 | `/` | static, 1m revalidate — **the platform homepage** |
 | `/register`, `/login` | static |
-| `/about`, `/contact`, `/blog`, `/opengraph-image`, `/_not-found` | static — `/about`, `/contact`, `/blog` are the owner's, pending deletion by task 6.4 |
+| `/opengraph-image`, `/_not-found` | static — `/about`, `/contact`, `/blog` were deleted by task 6.4 (`956834b`); this inventory otherwise dates from 2026-11-01 |
 | `/[username]` | static |
 | `/[username]/about`, `/[username]/blog`, `/[username]/blog/[slug]`, `/[username]/contact` | dynamic |
 | `/admin`, `/admin/login`, `/admin/settings`, `/admin/testimonials`, `/admin/tools`, `/admin/tools/[id]`, `/admin/tools/new` | dynamic |
@@ -405,7 +547,12 @@ edits made in the admin panel. That is correct for a platform, and both pages
 are deleted by task 6.4 of
 [`specs/platform-homepage-signup`](../specs/platform-homepage-signup/tasks.md).
 
-### G19 — A pending tenant cannot preview their own portfolio
+### G19 — A pending tenant cannot preview their own portfolio — ⛔ OBSOLETE 2026-12-19
+
+> **No longer applies.** [ADR-020](./decisions.md#adr-020--open-registration-instant-publication-no-review)
+> removes the `pending` state, so a new tenant's portfolio is live immediately and
+> there is nothing to preview. Retained because the anon-client/ISR trade-off it
+> describes is still why `getProfileByUsername` cannot see `auth.uid()`.
 
 Consequence of the approval gate, not a defect, but it is the first thing a
 tenant will ask for.
@@ -503,10 +650,8 @@ title template, description, OpenGraph and Twitter fields come from a
 
 **Two things remain:**
 
-1. `/about`, `/contact` and `/blog` still serve the owner. They are no longer
-   linked from the root navbar, but they exist — task 6.4, which is blocked on
-   task 0.3 because deleting them before `/dimasyudhana/*` works would simply
-   lose the content.
+1. ~~`/about`, `/contact` and `/blog` still serve the owner.~~ Deleted in
+   `956834b` (task 6.4).
 2. `PLATFORM.name` is the placeholder `"Portfolio Platform"`. **The product has
    no name**, and choosing one is a product decision. Every string in that
    constant is meant to be replaced.
