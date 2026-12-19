@@ -19,6 +19,7 @@ export interface ContactFormState {
   errorMsg: string | null;
   turnstileToken: string | null;
   honeypot: string;
+  topic: string;
 }
 
 type SubmitEvent = { preventDefault: () => void };
@@ -31,6 +32,7 @@ export interface ContactFormActions {
   };
   setTurnstileToken: (token: string | null) => void;
   setHoneypot: (value: string) => void;
+  setTopic: (value: string) => void;
   submit: (e: SubmitEvent) => Promise<void>;
 }
 
@@ -84,6 +86,8 @@ export function useContactForm(
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState("");
+  // Only meaningful on the platform form; sent as "" for tenant forms.
+  const [topic, setTopic] = useState("");
 
   // Ref to avoid stale closure issues with the status reset timer.
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,6 +159,7 @@ export function useContactForm(
             company: honeypot,
             turnstileToken,
             username: username ?? "",
+            topic: username ? "" : topic,
           }),
         });
 
@@ -185,11 +190,11 @@ export function useContactForm(
         scheduleReset(5000);
       }
     },
-    [fields, honeypot, turnstileToken, scheduleReset, username],
+    [fields, honeypot, turnstileToken, scheduleReset, username, topic],
   );
 
-  const state: ContactFormState = { fields, status, errorMsg, turnstileToken, honeypot };
-  const actions: ContactFormActions = { bind, setTurnstileToken, setHoneypot, submit };
+  const state: ContactFormState = { fields, status, errorMsg, turnstileToken, honeypot, topic };
+  const actions: ContactFormActions = { bind, setTurnstileToken, setHoneypot, setTopic, submit };
 
   return [state, actions];
 }

@@ -108,7 +108,7 @@ All four, every time:
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm run lint        # 0 errors; 8 pre-existing warnings are expected
+npm run lint        # 0 errors; 13 pre-existing warnings are expected (0013 baseline)
 npm run test        # vitest run
 npm run build       # next build
 ```
@@ -121,6 +121,9 @@ Plus:
 - [ ] No new file over 2 MB in `public/`
       ([structure.md](./structure.md#asset-budget)).
 - [ ] No secret carrying a `NEXT_PUBLIC_` prefix.
+- [ ] A new root route has its name reserved by a migration, and a change that
+      is live in production has an entry in `src/lib/releases.ts`
+      ([ADR-026](./decisions.md)).
 
 > The gate currently **fails on a clean checkout** — see
 > [current-state.md](./current-state.md#build-health). Run `npm install` and

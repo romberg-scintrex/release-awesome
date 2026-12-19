@@ -26,6 +26,7 @@ migration `0006`.
 | [landing-3d-experience](./landing-3d-experience/requirements.md) | 3D hero for the platform homepage; resolve the 78 MB model | `platform-homepage-signup` task 6 | ⚠️ **Needs re-baseline** — written for the owner's portfolio hero |
 | [admin-content-crud](./admin-content-crud/requirements.md) | The admin pages the navbar links to; fix the published-only testimonials read | ✅ met | 🔧 Task 1 done (G10 fixed); tasks 2+ **need re-baseline** onto `profiles` and `blogs` |
 | [embedded-tools-platform](./embedded-tools-platform/requirements.md) | Make `kind: "embedded"` tools renderable | ✅ met | ⚠️ **Needs re-baseline** — `tools` is per-tenant, so routes move to `/:username/tools` |
+| [footer-separation](./footer-separation/requirements.md) | Data-driven platform footer on every platform page; tenant footer from the tenant `Profile` only | `0013` pages ✅ | 🔧 Part A done on `0013`; part B (tenant footer) with `0015` |
 
 Prior specs, in the Kiro tree:
 

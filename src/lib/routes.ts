@@ -19,7 +19,10 @@ export const ROOT_STATIC_SEGMENTS = [
   "blog",
   "contact",
   "login",
+  "privacy",
   "register",
+  "releases",
+  "terms",
 ] as const;
 
 /** True when the first path segment names a tenant rather than a platform page. */
@@ -27,4 +30,70 @@ export function isTenantSegment(segment: string): boolean {
   if (!segment) return false;
   if (segment.startsWith("_")) return false; // _next and friends
   return !(ROOT_STATIC_SEGMENTS as readonly string[]).includes(segment);
+}
+
+// ─── Which chrome a path gets ───────────────────────────────────────────────
+
+/**
+ * The owner's pre-multi-tenant pages. They are the operator's own portfolio at
+ * the root, keep their legacy chrome, and are slated for deletion (task 6.4 of
+ * specs/platform-homepage-signup). Nothing new belongs here.
+ */
+const LEGACY_OWNER_SEGMENTS: readonly string[] = ["about", "blog"];
+
+export type RouteKind =
+  /** The CMS: no public chrome, no footer. */
+  | "cms"
+  /** The platform itself: home, auth, legal, contact, releases. */
+  | "platform"
+  /** The operator's legacy single-owner pages. */
+  | "legacy"
+  /** A tenant portfolio, `/:username/...`. */
+  | "tenant";
+
+/**
+ * Classifies a pathname. Pure, and the one place that decides it - `SiteFrame`
+ * must not keep a second list of paths, because two copies drift (see the note
+ * at the top of this file).
+ */
+export function routeKind(pathname: string): RouteKind {
+  const [first = "", second = ""] = pathname.split("/").filter(Boolean);
+  if (first === "") return "platform";
+  if (first === "admin") return "cms";
+  if (LEGACY_OWNER_SEGMENTS.includes(first)) return "legacy";
+  if (!isTenantSegment(first)) return "platform";
+  // /:username/admin is the CMS once it moves under the username (ADR-021).
+  return second === "admin" ? "cms" : "tenant";
+}
+
+export type FooterKind = "none" | "platform" | "legacy-owner" | "tenant";
+
+/**
+ * Which footer a path renders. A tenant path with no resolved profile gets the
+ * **platform** footer, never the owner's: before the tenant frame exists
+ * (G24/G25), `SiteFrame` sits above `ProfileProvider` and never has a profile,
+ * and showing the owner's name and email on someone else's portfolio is the
+ * defect this separation exists to remove.
+ */
+export function footerKind(pathname: string, hasProfile: boolean): FooterKind {
+  switch (routeKind(pathname)) {
+    case "cms":
+      return "none";
+    case "legacy":
+      return "legacy-owner";
+    case "tenant":
+      return hasProfile ? "tenant" : "platform";
+    case "platform":
+      return "platform";
+  }
+}
+
+/**
+ * Platform pages other than the home page render without the portfolio navbar,
+ * cursor and palette: sign-in, registration, the legal pages, contact and
+ * releases are self-contained and link to each other.
+ */
+export function isBareRoute(pathname: string): boolean {
+  const kind = routeKind(pathname);
+  return kind === "cms" || (kind === "platform" && pathname !== "/");
 }

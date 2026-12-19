@@ -9,6 +9,52 @@ by reading the tree and running the full gate.
 
 ---
 
+## Updates since this baseline (branches `0012`, `0013`)
+
+Dated 2026-12-20. The sections below still describe the 2026-11-01 baseline;
+read this block first for what has moved.
+
+| Branch | Delivered | Where it stands |
+|--------|-----------|-----------------|
+| `0012` security-lockdown | Migration `0007_security_lockdown.sql`: every INSERT/UPDATE/DELETE/ALL policy and the client write grants on `site_settings` and `posts` removed; `posts_select` narrowed to `published = true`; trigger `profiles_protect_columns` blocks `authenticated`/`anon` from changing `profiles.id`, `username`, `status` (error `PROFILE_COLUMN_PROTECTED: <col>`, errcode `42501`). SQL test: `supabase/tests/0007_security_lockdown.test.sql`. | **Applied to production** and verified (policies = two SELECTs; trigger enabled). Merged to `development` (PR #58). |
+| `0013` legal-pages-contact | Platform pages `/terms`, `/privacy`, `/contact` with their own shell (`PlatformPage`) and `PlatformFooter`; `SiteFrame` renders them bare. `/contact` is now the **administrator** form (topic select, allow-list in `lib/contact-topics.ts`, re-validated in `/api/contact`) and shows "unavailable" when `CONTACT_TO_EMAIL`/`CONTACT_FROM_EMAIL`/`RESEND_API_KEY` is unset. `/releases` and `/releases/tag/:version` ([ADR-026](decisions.md)); migration `0008_reserve_releases.sql`. | In the working tree, not yet merged. **`0008` is not applied to production** - run its precheck first. |
+
+New gaps and status changes:
+
+- **G56 — ✅ FIXED 2026-12-20.** Legacy `site_settings`/`posts` were writable by
+  any authenticated user (a tenant could deface the owner's site). Closed by `0007`.
+- **G37 — ✅ FIXED 2026-12-20.** A tenant could update their own `status` and
+  `username` via the anon key. Closed by the `0007` trigger. The operator can
+  still change `status` (service role / SQL editor).
+- **G57 — OPEN. `0005` fails on the `tools` upgrade path.** The index near line
+  346 references `tools.user_id` before line ~384 adds the column, so replaying
+  the migrations on a fresh or throwaway project errors with
+  `column "user_id" does not exist`. Production is unaffected (already applied),
+  and `0005` must **not** be edited in place. Fix by a corrective migration or by
+  reordering in a branch-only baseline; until then, test environments cannot be
+  built by replaying `0001`-`0007`.
+- **Legal text is a draft.** `/terms` and `/privacy` carry a visible draft notice
+  while `LEGAL_REVIEWED = false` in `src/lib/legal.ts`. The repo asserts no legal
+  compliance. They describe only what exists today: no deletion or password-reset
+  promise until those ship. `CONSENT_VERSION` is defined for the consent branch.
+- **Footers: part A done on `0013`, part B open.** `PlatformFooter` now reads one
+  config (`src/lib/platform.ts`) and `SiteFrame` renders it on `/`, `/login`,
+  `/register`, the legal/contact/releases pages and 404s, chosen by
+  `routeKind`/`footerKind` in `lib/routes.ts`. The owner `Footer` survives only on
+  the legacy `/about` and `/blog`. **Tenant portfolios currently show the platform
+  footer**, not their own, because `SiteFrame` is above `ProfileProvider` - the
+  owner leak is gone but `TenantFooter` (part B, with `0015`) is still to build.
+  See [`specs/footer-separation`](../specs/footer-separation/tasks.md).
+- **Migration numbering:** `0007` and `0008` are taken. Any plan that said `0007`
+  or `0008` for instant-access / job-recommendations now means `0009` / `0010`.
+- Lint is now **13 warnings** (not 8), unchanged by `0013`; all pre-existing.
+
+Route inventory delta: `/contact` is now dynamic (`ƒ`) and platform-owned;
+added static `/terms`, `/privacy`, `/releases`, and `/releases/tag/[version]`
+(SSG from the release log, unknown tags 404).
+
+---
+
 ## Build health
 
 **Green as of 2026-11-01**, on `development` @ `efa8456`, after `npm install`
