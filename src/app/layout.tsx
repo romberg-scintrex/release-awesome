@@ -3,7 +3,6 @@ import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/Elements/Providers/ThemeProvider";
-import { SettingsProvider } from "@/components/Elements/Providers/SettingsProvider";
 import { SiteFrame } from "@/components/Layouts/SiteFrame";
 import { getSettings } from "@/lib/queries";
 import { PLATFORM, jsonLdHtml } from "@/lib/utils";
@@ -115,9 +114,10 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: jsonLdHtml(websiteLd) }}
         />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-          <SettingsProvider value={settings}>
-            <SiteFrame settings={settings}>{children}</SiteFrame>
-          </SettingsProvider>
+          {/* `settings` is the platform owner's site_settings and feeds only the
+              legacy /about and /blog footer. No tenant component reads it
+              (src/__tests__/tenant-isolation.test.ts); delete it with those pages. */}
+          <SiteFrame settings={settings}>{children}</SiteFrame>
         </ThemeProvider>
         <Analytics />
       </body>

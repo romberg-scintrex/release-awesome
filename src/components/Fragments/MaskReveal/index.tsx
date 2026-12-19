@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import type { FluidSimulation } from '@/lib/fluid-simulation/FluidSimulation';
-import { useSettings } from '@/components/Elements/Providers/SettingsProvider';
-import { TEXT_LINE1, TEXT_LINE2 } from '@/lib/utils';
+import { heroMarquee } from '@/lib/hero';
+import { safeHttpUrl } from '@/lib/safe-url';
 import type { Profile } from '@/lib/types';
 
 interface MaskRevealHeroProps {
-    profile?: Profile;
+    /** Required: this hero renders only the tenant's own images and name. */
+    profile: Profile;
 }
 
 const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
@@ -22,11 +23,12 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
         material: THREE.ShaderMaterial;
     } | null>(null);
 
-    const globalSettings = useSettings();
-
-    // Memakai data profile tenant jika dikirim, fallback ke global settings jika undefined
-    const heroBackURL = profile?.heroBackURL ?? globalSettings.heroBackURL;
-    const heroFrontURL = profile?.heroFrontURL ?? globalSettings.heroFrontURL;
+    // The tenant's own layers only. HeroSection renders this component only when
+    // both exist (hasWebGlHero), so there is deliberately no default image: the
+    // old /images/p2,p3 fallbacks were the platform owner's photographs.
+    const heroBackURL = safeHttpUrl(profile.heroBackURL);
+    const heroFrontURL = safeHttpUrl(profile.heroFrontURL);
+    const { line1: marqueeTop, line2: marqueeBottom } = heroMarquee(profile);
 
     // Only the ≥md layout renders this WebGL hero (mobile uses <MobileHero/>).
     // The wrapper is hidden with CSS, but the component still mounts, so gate the
@@ -46,6 +48,8 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
 
     useEffect(() => {
         if (!isDesktop) return;
+        // Both layers are the tenant's; with either missing there is nothing to draw.
+        if (!heroBackURL || !heroFrontURL) return;
         if (!canvasRef.current || !containerRef.current) return;
 
         let disposed = false;
@@ -106,8 +110,8 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
                 }
                 wake();
             };
-            const backTexture = textureLoader.load(heroBackURL ?? '/images/p3.webp', onImageLoad);
-            const frontTexture = textureLoader.load(heroFrontURL ?? '/images/p2.avif', onImageLoad);
+            const backTexture = textureLoader.load(heroBackURL, onImageLoad);
+            const frontTexture = textureLoader.load(heroFrontURL, onImageLoad);
 
             const material = new THREE.ShaderMaterial({
                 uniforms: {
@@ -461,10 +465,10 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
             {/* Layer 1 – Back marquee (sits behind everything) */}
             <div className="marquee-layer back">
                 <div className="marquee-row line-1">
-                    <MarqueeTrack text={TEXT_LINE1} reverse />
+                    <MarqueeTrack text={marqueeTop} reverse />
                 </div>
                 <div className="marquee-row line-2" style={{ marginTop: "0.15em" }}>
-                    <MarqueeTrack text={TEXT_LINE2} />
+                    <MarqueeTrack text={marqueeBottom} />
                 </div>
             </div>
 
@@ -476,10 +480,10 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
             {/* Layer 4 – Front marquee (clips above person's waist) */}
             <div className="marquee-layer front">
                 <div className="marquee-row line-1">
-                    <MarqueeTrack text={TEXT_LINE1} reverse />
+                    <MarqueeTrack text={marqueeTop} reverse />
                 </div>
                 <div className="marquee-row line-2" style={{ marginTop: "0.15em" }}>
-                    <MarqueeTrack text={TEXT_LINE2} />
+                    <MarqueeTrack text={marqueeBottom} />
                 </div>
             </div>
 

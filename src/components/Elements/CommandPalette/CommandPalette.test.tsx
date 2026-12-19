@@ -37,21 +37,12 @@ vi.mock("next-themes", () => ({
 }));
 
 vi.mock("@/components/Elements/Icons", () => ({
-  GithubIcon: () => <span>GH</span>,
-  LinkedinIcon: () => <span>LI</span>,
-  FacebookIcon: () => <span>FB</span>,
-}));
-
-vi.mock("@/components/Elements/Providers/SettingsProvider", () => ({
-  useSettings: () => ({
-    email: "test@test.com",
-    cvURL: "/cv.pdf",
-    social: {
-      github: "https://github.com/test",
-      linkedin: "https://linkedin.com/test",
-      facebook: "https://facebook.com/test",
-    },
-  }),
+  SOCIAL_ICONS: {
+    github: () => <span>GH</span>,
+    linkedin: () => <span>LI</span>,
+    facebook: () => <span>FB</span>,
+    instagram: () => <span>IG</span>,
+  },
 }));
 
 vi.mock("@/lib/notify-client", () => ({
@@ -60,10 +51,25 @@ vi.mock("@/lib/notify-client", () => ({
 
 vi.mock("@/lib/utils", () => ({
   cn: (...args: string[]) => args.filter(Boolean).join(" "),
-  ROLES: ["Engineer"],
 }));
 
-import { CommandPalette } from "./index";
+import { CommandPalette as Palette } from "./index";
+import type { PaletteContact } from "@/lib/palette";
+
+// A tenant's palette: told whose it is and what that tenant has set. It reads
+// no global settings, so everything below is this tenant's or nothing.
+const CONTACT: PaletteContact = {
+  cvURL: "https://x.test/alice-cv.pdf",
+  email: "alice@example.com",
+  social: [
+    { key: "github", label: "GitHub", href: "https://github.com/alice" },
+    { key: "linkedin", label: "LinkedIn", href: "https://linkedin.com/in/alice" },
+  ],
+};
+
+function CommandPalette() {
+  return <Palette username="alice" contact={CONTACT} />;
+}
 
 function openPalette() {
   fireEvent.keyDown(window, { key: "k", metaKey: true });
@@ -193,7 +199,7 @@ describe("CommandPalette", () => {
       openPalette();
       // First item is "Home" which calls router.push("/")
       fireEvent.keyDown(window, { key: "Enter" });
-      expect(mockPush).toHaveBeenCalledWith("/");
+      expect(mockPush).toHaveBeenCalledWith("/alice");
     });
 
     it("Enter on second item navigates to About", () => {
@@ -201,29 +207,29 @@ describe("CommandPalette", () => {
       openPalette();
       fireEvent.keyDown(window, { key: "ArrowDown" });
       fireEvent.keyDown(window, { key: "Enter" });
-      expect(mockPush).toHaveBeenCalledWith("/about");
+      expect(mockPush).toHaveBeenCalledWith("/alice/about");
     });
   });
 
   describe("clicking a command", () => {
-    it("clicking Home navigates to /", () => {
+    it("clicking Home navigates to the tenant home", () => {
       render(<CommandPalette />);
       openPalette();
       const homeBtn = screen.getAllByRole("button").find(
         (btn) => btn.textContent?.includes("Home"),
       )!;
       fireEvent.click(homeBtn);
-      expect(mockPush).toHaveBeenCalledWith("/");
+      expect(mockPush).toHaveBeenCalledWith("/alice");
     });
 
-    it("clicking About navigates to /about", () => {
+    it("clicking About navigates to the tenant about page", () => {
       render(<CommandPalette />);
       openPalette();
       const aboutBtn = screen.getAllByRole("button").find(
         (btn) => btn.textContent?.includes("About"),
       )!;
       fireEvent.click(aboutBtn);
-      expect(mockPush).toHaveBeenCalledWith("/about");
+      expect(mockPush).toHaveBeenCalledWith("/alice/about");
     });
 
     it("clicking theme toggle calls setTheme", () => {
@@ -236,14 +242,14 @@ describe("CommandPalette", () => {
       expect(mockSetTheme).toHaveBeenCalledWith("light");
     });
 
-    it("clicking Contact navigates to /contact", () => {
+    it("clicking Contact navigates to the tenant contact page", () => {
       render(<CommandPalette />);
       openPalette();
       const contactBtn = screen.getAllByRole("button").find(
         (btn) => btn.textContent?.includes("Contact"),
       )!;
       fireEvent.click(contactBtn);
-      expect(mockPush).toHaveBeenCalledWith("/contact");
+      expect(mockPush).toHaveBeenCalledWith("/alice/contact");
     });
   });
 
@@ -343,7 +349,7 @@ describe("CommandPalette", () => {
         (btn) => btn.textContent?.includes("Download CV"),
       )!;
       fireEvent.click(cvBtn);
-      expect(windowOpenSpy).toHaveBeenCalledWith("/cv.pdf", "_blank");
+      expect(windowOpenSpy).toHaveBeenCalledWith("https://x.test/alice-cv.pdf", "_blank", "noopener,noreferrer");
       windowOpenSpy.mockRestore();
     });
   });
@@ -357,7 +363,7 @@ describe("CommandPalette", () => {
         (btn) => btn.textContent?.includes("GitHub"),
       )!;
       fireEvent.click(ghBtn);
-      expect(windowOpenSpy).toHaveBeenCalledWith("https://github.com/test", "_blank");
+      expect(windowOpenSpy).toHaveBeenCalledWith("https://github.com/alice", "_blank", "noopener,noreferrer");
       windowOpenSpy.mockRestore();
     });
 
@@ -369,8 +375,42 @@ describe("CommandPalette", () => {
         (btn) => btn.textContent?.includes("LinkedIn"),
       )!;
       fireEvent.click(liBtn);
-      expect(windowOpenSpy).toHaveBeenCalledWith("https://linkedin.com/test", "_blank");
+      expect(windowOpenSpy).toHaveBeenCalledWith("https://linkedin.com/in/alice", "_blank", "noopener,noreferrer");
       windowOpenSpy.mockRestore();
+    });
+  });
+
+  describe("scope: it offers only what belongs to whoever it is rendered for", () => {
+    const OWNER = ["dimasyudhana", "Gregorius", "dimas.yudhana", "/cv.pdf"];
+
+    function labels(): string {
+      return screen.getAllByRole("button").map((b) => b.textContent).join("|");
+    }
+
+    it("offers a tenant with nothing set no CV, email or social command", () => {
+      render(<Palette username="bob" contact={{ cvURL: null, email: null, social: [] }} />);
+      openPalette();
+      const text = labels();
+      expect(text).not.toMatch(/Download CV|Email -|GitHub|LinkedIn|Facebook/);
+      for (const o of OWNER) expect(text).not.toContain(o);
+      expect(text).toContain("Home");
+    });
+
+    it("on platform pages offers platform navigation and nothing personal", () => {
+      render(<Palette />);
+      openPalette();
+      const text = labels();
+      expect(text).toContain("Contact the administrator");
+      expect(text).not.toMatch(/About|Blog|Download CV|Email -|GitHub|LinkedIn/);
+      for (const o of OWNER) expect(text).not.toContain(o);
+    });
+
+    it("navigates platform pages to platform routes", () => {
+      render(<Palette />);
+      openPalette();
+      const contact = screen.getAllByRole("button").find((b) => b.textContent?.includes("Contact the administrator"))!;
+      fireEvent.click(contact);
+      expect(mockPush).toHaveBeenCalledWith("/contact");
     });
   });
 });

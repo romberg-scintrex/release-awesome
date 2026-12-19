@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { TenantFooter } from "@/components/Layouts/TenantFooter";
+import { CommandPalette } from "@/components/Elements/CommandPalette";
+import { paletteContact } from "@/lib/palette";
 import { ProfileProvider } from "@/components/Elements/Providers/ProfileProvider";
 import { getProfileByUsername } from "@/lib/queries-by-user";
 import { SITE, jsonLdHtml } from "@/lib/utils";
@@ -125,6 +127,7 @@ export default async function ProfileLayout({
         dangerouslySetInnerHTML={{ __html: jsonLdHtml(personLd) }}
       />
       <ProfileProvider value={profile}>
+        <CommandPalette username={profile.username} contact={paletteContact(profile)} />
         {children}
         <TenantFooter profile={profile} />
       </ProfileProvider>
