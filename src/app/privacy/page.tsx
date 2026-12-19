@@ -30,7 +30,8 @@ export default function PrivacyPage() {
         <h2 className="mt-8 font-display text-lg font-semibold text-ink-900 dark:text-white">What we hold</h2>
         <p className="mt-2">
           When you register we hold your email address, your username and your
-          sign-in credentials. Everything you add in your admin panel (profile,
+          sign-in credentials, together with the date you accepted these terms
+          and which version of them you accepted. Everything you add in your admin panel (profile,
           projects, posts and images) is held so that your portfolio can be shown.
         </p>
 

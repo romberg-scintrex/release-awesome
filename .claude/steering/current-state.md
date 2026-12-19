@@ -19,6 +19,31 @@ read this block first for what has moved.
 | `0012` security-lockdown | Migration `0007_security_lockdown.sql`: every INSERT/UPDATE/DELETE/ALL policy and the client write grants on `site_settings` and `posts` removed; `posts_select` narrowed to `published = true`; trigger `profiles_protect_columns` blocks `authenticated`/`anon` from changing `profiles.id`, `username`, `status` (error `PROFILE_COLUMN_PROTECTED: <col>`, errcode `42501`). SQL test: `supabase/tests/0007_security_lockdown.test.sql`. | **Applied to production** and verified (policies = two SELECTs; trigger enabled). Merged to `development` (PR #58). |
 | `0013` legal-pages-contact | Platform pages `/terms`, `/privacy`, `/contact` with their own shell (`PlatformPage`) and `PlatformFooter`; `SiteFrame` renders them bare. `/contact` is now the **administrator** form (topic select, allow-list in `lib/contact-topics.ts`, re-validated in `/api/contact`) and shows "unavailable" when `CONTACT_TO_EMAIL`/`CONTACT_FROM_EMAIL`/`RESEND_API_KEY` is unset. `/releases` and `/releases/tag/:version` ([ADR-026](decisions.md)); migration `0008_reserve_releases.sql`. | In the working tree, not yet merged. **`0008` is not applied to production** - run its precheck first. |
 
+Branch `0014` (instant-signup-consent) adds, in the working tree and **not applied to
+production**:
+
+- Migration **`0009_instant_access.sql`** (renumbered: `0007` lockdown, `0008`
+  reserve `releases`). `status` becomes `approved | suspended` with default `approved`
+  (`pending`→`approved`, `rejected`→`suspended`); `profiles.consented_at` and
+  `consent_version`; `handle_new_user()` raises `CONSENT_REQUIRED` unless the signup
+  metadata has `consent = "true"` and a `YYYY-MM-DD` version, and inserts live
+  profiles with the consent record; `profiles_protect_columns()` also protects the
+  two consent columns. SQL test `supabase/tests/0009_instant_access.test.sql`.
+- `/api/register` requires `consent === true` (the version is the server's,
+  `CONSENT_VERSION` in `lib/legal.ts`) and returns the `username` the trigger wrote;
+  `RegisterForm` has a `ConsentCheckbox` and a disabled submit until ticked.
+- `PendingNotice` is replaced by `SuspendedNotice` (shown only when suspended); the
+  "reviewed by a person" copy is gone from `/register` and the platform home.
+- `ProfileStatus` is `"approved" | "suspended"` and `toProfileStatus` fails closed to
+  `suspended`.
+- Not done here, by design: moving the CMS to `/:username/admin` (0016 - after
+  registration the form still goes to `/admin`), re-consent for existing accounts
+  (0019; existing rows keep `consented_at` NULL), account deletion (0018).
+- **Before applying `0009` to production:** run its precheck (it makes every still-
+  `pending` profile live at once), apply on a Supabase branch first, and note that a
+  user created without consent metadata - including from the dashboard - is refused.
+  *Confirm email* must be off in Auth (C3) or new tenants cannot sign in.
+
 New gaps and status changes:
 
 - **G56 — ✅ FIXED 2026-12-20.** Legacy `site_settings`/`posts` were writable by

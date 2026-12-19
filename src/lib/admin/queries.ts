@@ -192,9 +192,7 @@ export async function getOwnProfile(): Promise<{
     return {
       username: row.username ?? "",
       status:
-        status === "approved" || status === "rejected" || status === "pending"
-          ? status
-          : null,
+        status === "approved" || status === "suspended" ? status : null,
     };
   } catch {
     return null;

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { POST } from "@/app/api/register/route";
+import { CONSENT_VERSION } from "@/lib/legal";
 
 // vi.mock factories are hoisted above every top-level const, so the doubles
 // have to be created inside vi.hoisted or the factories capture them before
@@ -10,6 +11,8 @@ const h = vi.hoisted(() => ({
   signUp: vi.fn(),
   verifyTurnstile: vi.fn(),
   checkUsername: vi.fn(),
+  /** Row the profiles read-back returns; null = not found. */
+  profileRow: { current: null as { username: string } | null },
 }));
 
 vi.mock("@/lib/supabase/config", () => ({
@@ -21,7 +24,14 @@ vi.mock("@/lib/supabase/config", () => ({
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { signUp: h.signUp } }),
+  createClient: async () => ({
+    auth: { signUp: h.signUp },
+    from: () => ({
+      select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: h.profileRow.current, error: null }) }),
+      }),
+    }),
+  }),
 }));
 
 vi.mock("@/lib/turnstile", () => ({ verifyTurnstile: h.verifyTurnstile }));
@@ -32,7 +42,7 @@ vi.mock("@/lib/username", async (importOriginal) => ({
   checkUsername: h.checkUsername,
 }));
 
-const { cfg, signUp, verifyTurnstile, checkUsername } = h;
+const { cfg, signUp, verifyTurnstile, checkUsername, profileRow } = h;
 
 let ipCounter = 0;
 function uniqueIp(): string {
@@ -51,6 +61,7 @@ const VALID = {
   username: "dimasyudhana",
   email: "dimas@example.com",
   password: "a-good-password",
+  consent: true,
   turnstileToken: "tok",
 };
 
@@ -59,7 +70,11 @@ beforeEach(() => {
   cfg.configured = true;
   verifyTurnstile.mockResolvedValue(true);
   checkUsername.mockResolvedValue(null);
-  signUp.mockResolvedValue({ data: { session: { access_token: "x" } }, error: null });
+  signUp.mockResolvedValue({
+    data: { session: { access_token: "x" }, user: { id: "u-1" } },
+    error: null,
+  });
+  profileRow.current = { username: "dimasyudhana" };
 });
 
 describe("POST /api/register", () => {
@@ -165,20 +180,79 @@ describe("POST /api/register", () => {
   it("creates the account and passes the username through to the trigger", async () => {
     const res = await POST(makeRequest({ ...VALID, username: "  DimasYudhana  " }));
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({ ok: true });
+    await expect(res.json()).resolves.toEqual({ ok: true, username: "dimasyudhana" });
     expect(signUp).toHaveBeenCalledWith({
       email: VALID.email,
       password: VALID.password,
-      // normalised, and in raw_user_meta_data where handle_new_user reads it
-      options: { data: { username: "dimasyudhana" } },
+      // normalised, and in raw_user_meta_data where handle_new_user reads it,
+      // together with the consent record the trigger requires
+      options: {
+        data: { username: "dimasyudhana", consent: true, consent_version: CONSENT_VERSION },
+      },
+    });
+  });
+
+  it("returns the username the trigger wrote, not the one requested", async () => {
+    profileRow.current = { username: "dimasyudhana-1" };
+    const res = await POST(makeRequest(VALID));
+    await expect(res.json()).resolves.toEqual({ ok: true, username: "dimasyudhana-1" });
+  });
+
+  it("falls back to the requested username if the read-back fails", async () => {
+    profileRow.current = null;
+    const res = await POST(makeRequest(VALID));
+    await expect(res.json()).resolves.toEqual({ ok: true, username: "dimasyudhana" });
+  });
+
+  describe("consent", () => {
+    it.each([
+      ["absent", undefined],
+      ["false", false],
+      ["the string 'true'", "true"],
+      ["1", 1],
+      ["null", null],
+    ])("refuses a signup whose consent is %s, and creates nothing", async (_label, consent) => {
+      const body: Record<string, unknown> = { ...VALID };
+      if (consent === undefined) delete body.consent;
+      else body.consent = consent;
+      const res = await POST(makeRequest(body));
+      expect(res.status).toBe(422);
+      expect(signUp).not.toHaveBeenCalled();
+      expect(verifyTurnstile).not.toHaveBeenCalled();
+    });
+
+    it("sends a version in the format the database requires", async () => {
+      await POST(makeRequest(VALID));
+      const opts = signUp.mock.calls[0][0].options.data;
+      expect(opts.consent_version).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
+    });
+
+    it("ignores a consent_version supplied by the client", async () => {
+      await POST(makeRequest({ ...VALID, consent_version: "1999-01-01" }));
+      expect(signUp.mock.calls[0][0].options.data.consent_version).toBe(CONSENT_VERSION);
+    });
+
+    it("maps CONSENT_REQUIRED from the trigger to the readable message", async () => {
+      signUp.mockResolvedValue({
+        data: {},
+        error: { message: "CONSENT_REQUIRED: accept the terms" },
+      });
+      const res = await POST(makeRequest(VALID));
+      expect(res.status).toBe(422);
+      const body = await res.json();
+      expect(body.error).toMatch(/Terms and Privacy/);
     });
   });
 
   it("reports confirmEmail when signUp returns no session", async () => {
     signUp.mockResolvedValue({ data: { session: null, user: { id: "u1" } }, error: null });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await POST(makeRequest(VALID));
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ ok: true, confirmEmail: true });
+    // the misconfiguration is reported where the operator will see it
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("Confirm email"));
+    err.mockRestore();
   });
 
   it("maps a trigger exception that survives the round trip", async () => {

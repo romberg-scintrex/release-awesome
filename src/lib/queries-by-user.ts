@@ -31,12 +31,11 @@ export interface ProfileRow {
   updated_at: string;
 }
 
-/** Only the three known values map through; anything else is treated as pending. */
+/** Only `approved` maps to live; anything else is treated as suspended. */
 function toProfileStatus(value: string | null | undefined): ProfileStatus {
-  // Defaults to "pending" deliberately. A row whose status we cannot read must
-  // not be published by accident, and a database still at 0005 has no column
-  // at all - so the conservative direction is the only safe one.
-  return value === "approved" || value === "rejected" ? value : "pending";
+  // Fails closed. A row whose status we cannot read must not be published by
+  // accident, and a database still at 0005 has no column at all.
+  return value === "approved" ? "approved" : "suspended";
 }
 
 export function mapProfileRow(r: ProfileRow): Profile {

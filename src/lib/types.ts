@@ -136,12 +136,12 @@ export interface AboutScene {
 }
 
 /**
- * Waitlist state. A portfolio is only publicly served while `approved`; the
- * tenant can sign in and use the whole CMS in any state. Approval is performed
- * by editing profiles.status in the Supabase dashboard - there is no in-app
- * approval panel. See .claude/steering/decisions.md ADR-016.
+ * Whether a portfolio is being served. Every portfolio is live the moment its
+ * owner registers (ADR-020); there is no review. `suspended` is the operator's
+ * takedown switch, set from the Supabase dashboard - there is no in-app panel -
+ * and it is reversible: the tenant keeps their content and can still sign in.
  */
-export type ProfileStatus = "pending" | "approved" | "rejected";
+export type ProfileStatus = "approved" | "suspended";
 
 export interface Profile {
   id: string;               // UUID = auth.users.id

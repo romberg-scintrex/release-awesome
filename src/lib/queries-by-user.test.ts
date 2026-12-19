@@ -72,18 +72,22 @@ beforeEach(() => {
 describe("mapProfileRow status", () => {
   it.each([
     ["approved", "approved"],
-    ["rejected", "rejected"],
-    ["pending", "pending"],
-    [null, "pending"],
-    [undefined, "pending"],
-    ["something-else", "pending"],
-    ["APPROVED", "pending"],
+    ["suspended", "suspended"],
+    // Fails closed: anything that is not exactly "approved" is not served. The
+    // retired waitlist values are included on purpose - a stale row or a database
+    // not yet at 0009 must not publish by accident.
+    ["pending", "suspended"],
+    ["rejected", "suspended"],
+    [null, "suspended"],
+    [undefined, "suspended"],
+    ["something-else", "suspended"],
+    ["APPROVED", "suspended"],
   ])("maps %s to %s", (input, expected) => {
     const row = rowWith({ status: input }) as unknown as ProfileRow;
     expect(mapProfileRow(row).status).toBe(expected);
   });
 
-  it("defaults to pending, never to approved", () => {
+  it("defaults to suspended, never to approved", () => {
     // The conservative direction: a row whose status cannot be read must not be
     // published by accident.
     const row = rowWith({ status: "garbage" }) as unknown as ProfileRow;
@@ -100,7 +104,7 @@ describe("getProfileByUsername", () => {
     expect(profile?.status).toBe("approved");
   });
 
-  it.each(["pending", "rejected"])("returns null for a %s profile", async (status) => {
+  it.each(["suspended", "pending", "rejected"])("returns null for a %s profile", async (status) => {
     const u = freshUsername();
     h.row = rowWith({ username: u, status });
     await expect(getProfileByUsername(u)).resolves.toBeNull();
@@ -139,7 +143,7 @@ describe("getProfileByUsername", () => {
     await fc.assert(
       fc.asyncProperty(
         fc.oneof(
-          fc.constantFrom("approved", "pending", "rejected", "", "Approved", "APPROVED"),
+          fc.constantFrom("approved", "suspended", "pending", "rejected", "", "Approved", "APPROVED"),
           fc.string({ unit: "binary" }),
           fc.constant(null),
         ),
