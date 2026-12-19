@@ -21,13 +21,13 @@ Read before writing code. Baseline: branch `development`.
 
 ### Installed but unused
 
-Shipping dependency weight for no current feature. Either build the feature or
-remove the dependency — do not leave it ambiguous:
-
-`@faker-js/faker`, `@imgly/background-removal`, `bcryptjs`, `cron-parser`,
-`cronstrue`, `diff`, `js-yaml`, `qrcode`, `browser-image-compression`,
-`sql-formatter`, `tesseract.js`, `react-markdown`, `rehype-highlight`,
-`remark-gfm`.
+None as of 2026-12-20 (branch 0024). `class-variance-authority`, `autoprefixer` (Tailwind 4's
+PostCSS plugin does its own prefixing) and `tailwindcss-animate` (no `animate-in`-style class is
+used) were removed. The long list that used to be here (`@faker-js/faker`, `bcryptjs`,
+`tesseract.js`, ...) is already gone from `package.json`; `qrcode`, `browser-image-compression`,
+`react-markdown`, `rehype-highlight` and `remark-gfm` are used by the embedded tools and the blog.
+`react-dom`, `@types/react-dom` and `@vitest/coverage-v8` look unreferenced to a text search but
+are required peers/plugins - keep them. Re-check with a scan before adding a "remove" item again.
 
 > **`casbin` was removed on 2026-11-01** — see
 > [ADR-018](./decisions.md#adr-018--remove-casbin). It governed navbar
