@@ -1,10 +1,10 @@
 import { cache } from "react";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from "@/lib/supabase/config";
-import type { Profile, ProfileStatus, BlogPost, Project, Testimonial, AboutScene, Tool, ToolKind } from "@/lib/types";
+import type { Profile, ProfileStatus, BlogPost, Project, Testimonial, AboutScene, AboutEntry, Tool, ToolKind } from "@/lib/types";
 import { isIndexable } from "@/lib/indexing";
 import { resolveSurface } from "@/lib/tool-surface";
-import { mapProjectRow, mapTestimonialRow, mapAboutSceneRow, type ProjectRow, type TestimonialRow, type AboutSceneRow } from "@/lib/queries";
+import { mapProjectRow, mapTestimonialRow, mapAboutSceneRow, mapAboutEntryRow, type ProjectRow, type TestimonialRow, type AboutSceneRow, type AboutEntryRow } from "@/lib/queries";
 
 // ─── 4.1  ProfileRow + mapProfileRow ─────────────────────────────────────────
 
@@ -333,6 +333,28 @@ export const getAboutScenesByUsername = cache(async (username: string): Promise<
   }
 });
 
+/**
+ * Section 2 of a tenant's About page. RLS lets an anonymous reader see only
+ * published rows, so no filter is repeated here. Empty before migration 0012 is
+ * applied (the missing table is an error, which reads as "nothing").
+ */
+export const getAboutEntriesByUsername = cache(async (username: string): Promise<AboutEntry[]> => {
+  if (!isSupabaseConfigured) return [];
+  try {
+    const profile = await getProfileByUsername(username);
+    if (!profile) return [];
+    const { data, error } = await anon()
+      .from("about_entries")
+      .select("*")
+      .eq("user_id", profile.id)
+      .eq("published", true);
+    if (error || !data) return [];
+    return data.map((r) => mapAboutEntryRow(r as AboutEntryRow));
+  } catch {
+    return [];
+  }
+});
+
 // ─── 4.5  getBlogsByUsername + getBlogByUsernameAndSlug ──────────────────────
 
 export const getBlogsByUsername = cache(async (username: string): Promise<BlogPost[]> => {
@@ -376,7 +398,14 @@ export const getBlogByUsernameAndSlug = cache(async (username: string, slug: str
 // ─── Indexing: what has content ─────────────────────────────────────────────
 
 /** Tables whose published rows make a portfolio "have content". */
-const CONTENT_TABLES = ["projects", "blogs", "tools", "testimonials", "about_scenes"] as const;
+/**
+ * Tables that may not exist yet (their migration is applied after the deploy).
+ * A failed count there is 0, not "unknown" - otherwise every portfolio would
+ * read as indexable until the migration lands, undoing the noindex rule.
+ */
+const OPTIONAL_CONTENT_TABLES: ReadonlySet<string> = new Set(["about_entries"]);
+
+const CONTENT_TABLES = ["projects", "blogs", "tools", "testimonials", "about_scenes", "about_entries"] as const;
 
 /**
  * How many published items a tenant has, across projects, posts, tools,
@@ -394,7 +423,8 @@ export const getPublishedItemCount = cache(async (profileId: string): Promise<nu
           .select("id", { count: "exact", head: true })
           .eq("user_id", profileId)
           .eq("published", true);
-        return error ? null : (count ?? 0);
+        if (error) return OPTIONAL_CONTENT_TABLES.has(t) ? 0 : null;
+        return count ?? 0;
       }),
     );
     if (counts.some((c) => c === null)) return null;

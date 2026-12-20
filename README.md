@@ -46,6 +46,7 @@ or delete anything there (see `AGENTS.md`).
    | `0009_instant_access` | Instant publication and recorded consent (ADR-020, ADR-022) |
    | `0010_tools_surface` | `tools.surface`: tech-stack entries vs. tools (G22) |
    | `0011_drop_legacy_tables` | **Destructive.** Drops `posts` and `site_settings`. Deploy the matching code first and read its header |
+| `0012_about_entries` | About section 2: experience and education entries per tenant |
 
    A fresh install has known rough edges in 0005 (the `tools` upgrade path, G57);
    check [`current-state.md`](.claude/steering/current-state.md) before relying on it.

@@ -61,8 +61,35 @@ describe("admin nav active state", () => {
     }
   });
 
-  it("renders every item as a link", () => {
+  it("renders every item as a link, except About, which is a group of two", () => {
     render(<NavbarAdmin username="alice" />);
-    expect(screen.getAllByRole("link")).toHaveLength(ITEMS.length);
+    const groups = ITEMS.filter((i) => i.children).length;
+    expect(groups).toBe(1);
+    // The group's own button is not a link, and its children stay hidden until it is open.
+    expect(screen.getAllByRole("link")).toHaveLength(ITEMS.length - groups);
+    expect(screen.getByRole("button", { name: /about/i })).toBeInTheDocument();
+  });
+
+  describe("About sections", () => {
+    it.each([
+      ["/alice/admin/about", "Section 1 · Your story"],
+      ["/alice/admin/about/new", "Section 1 · Your story"],
+      ["/alice/admin/about/3f2a-scene-id", "Section 1 · Your story"],
+      ["/alice/admin/about/section-2", "Section 2 · Experience & education"],
+      ["/alice/admin/about/section-2/new", "Section 2 · Experience & education"],
+      ["/alice/admin/about/section-2/9c1d-entry-id", "Section 2 · Experience & education"],
+    ])("%s marks exactly %s", (pathname, expected) => {
+      h.pathname = pathname;
+      render(<NavbarAdmin username="alice" />);
+      expect(activeLabels()).toEqual([expected]);
+    });
+
+    it("opens the group on an About page and offers both sections", () => {
+      h.pathname = "/alice/admin/about/section-2";
+      render(<NavbarAdmin username="alice" />);
+      const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+      expect(hrefs).toContain("/alice/admin/about");
+      expect(hrefs).toContain("/alice/admin/about/section-2");
+    });
   });
 });

@@ -27,6 +27,8 @@ export type TourId =
   | "toolForm"
   | "about"
   | "aboutForm"
+  | "about2"
+  | "about2Form"
   | "testimonials"
   | "settings"
   | "account";
@@ -55,7 +57,7 @@ const MENU: TourStep[] = [
   {
     target: "nav-about",
     title: "About",
-    description: "Tell your story in up to three scenes on your About page.",
+    description: "Your About page: section 1 is your story in up to three scenes, section 2 lists your experience and education.",
   },
   {
     target: "nav-testimonials",
@@ -170,6 +172,8 @@ const TOURS: Record<TourId, TourStep[]> = {
     ...FORM_END("tool"),
   ],
   about: [
+    { target: "about-guide", title: "How to set up this page", description: "A short guide with tips. Open it whenever you are unsure what to write." },
+    { target: "about-tabs", title: "Two sections", description: "Section 1 is your story. Section 2 is your experience and education: switch here." },
     { target: "new-item", title: "New scene", description: "Add a scene to your About story. You can have up to three." },
     { target: "row-edit", title: "Edit", description: "Change the text, the side it sits on, or its button." },
     { target: "row-publish", title: "Publish or hide", description: "A hidden scene is a draft and does not appear on your page." },
@@ -178,6 +182,18 @@ const TOURS: Record<TourId, TourStep[]> = {
   aboutForm: [
     { target: "form-title", title: "Title", description: "The headline of this scene." },
     ...FORM_END("scene"),
+  ],
+  about2: [
+    { target: "about-guide", title: "How to set up this page", description: "Steps and tips for a section people actually read. Open it whenever you are unsure." },
+    { target: "about-tabs", title: "Two sections", description: "Back to your story in section 1, or stay here for experience and education." },
+    { target: "new-item", title: "Add an entry", description: "Add a job under Experience, or a degree under Education. Section 2 appears on your page once one is published." },
+    { target: "row-edit", title: "Edit", description: "Change the role, the years or the description." },
+    { target: "row-publish", title: "Publish or hide", description: "A hidden entry is a draft and is not shown on your page." },
+    { target: "row-delete", title: "Delete", description: "Asks you to confirm first. Deleting cannot be undone." },
+  ],
+  about2Form: [
+    { target: "form-title", title: "Role or degree", description: "What you did or studied. The ? buttons next to each field explain what to write." },
+    ...FORM_END("entry"),
   ],
   testimonials: [
     { target: "testimonial-add", title: "Add a testimonial", description: "Type the quote, who said it and their role, then add it." },
@@ -219,8 +235,14 @@ export function tourForPath(pathname: string): TourId {
       return isForm ? "blogForm" : "blog";
     case "tools":
       return isForm ? "toolForm" : "tools";
-    case "about":
+    case "about": {
+      // /about/section-2 is the list, /about/section-2/new|<id> its form.
+      if (child === "section-2") {
+        const third = parsed.sub.split("/").filter(Boolean)[2] ?? "";
+        return third !== "" ? "about2Form" : "about2";
+      }
       return isForm ? "aboutForm" : "about";
+    }
     case "testimonials":
       return "testimonials";
     case "settings":

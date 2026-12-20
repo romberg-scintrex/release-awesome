@@ -1,4 +1,4 @@
-import type { ProjectCategory, GalleryItem, ToolKind, ToolSurface } from '@/lib/types'
+import type { ProjectCategory, GalleryItem, ToolKind, ToolSurface, AboutEntryKind } from '@/lib/types'
 
 export interface ProjectInput {
   slug: string;
@@ -95,6 +95,20 @@ export interface ToolInput {
   published: boolean;
   sortOrder: number;
 }
+/** An About section 2 entry (experience or education) as the admin edits it. Maps to `about_entries`. */
+export interface AboutEntryInput {
+  kind: AboutEntryKind;
+  title: string;
+  organization: string;
+  location: string;
+  /** Typed as text in the form; validated to a whole year on the server. */
+  startYear: string;
+  endYear: string;
+  current: boolean;
+  description: string;
+  published: boolean;
+}
+
 /** An About-page scene as the admin edits it. Maps to `about_scenes`. */
 export interface AboutSceneInput {
   /** Position on the About page, 1..MAX_ABOUT_SCENES. Stored as `scene_order`. */

@@ -11,9 +11,11 @@ import {
   mapTestimonialRow,
   mapToolRow,
   mapAboutSceneRow,
+  mapAboutEntryRow,
   type AboutSceneRow,
+  type AboutEntryRow,
 } from "@/lib/queries"
-import type { Project, Testimonial, SiteSettings, Tool, ProfileStatus, BlogPost, AboutScene } from "@/lib/types";
+import type { Project, Testimonial, SiteSettings, Tool, ProfileStatus, BlogPost, AboutScene, AboutEntry } from "@/lib/types";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -429,4 +431,32 @@ export async function getAboutSceneById(id: string): Promise<AdminAboutScene | n
     .eq("id", id)
     .maybeSingle();
   return data ? mapAdminScene(data as AboutSceneRow) : null;
+}
+
+// ─── About section 2 (experience and education) ─────────────────────────────
+
+/** This tenant's entries, drafts included. Ordering is done by `sortEntries`. */
+export async function getListAboutEntries(): Promise<AboutEntry[]> {
+  const uid = await ownerId();
+  if (!uid) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("about_entries")
+    .select("*")
+    .eq("user_id", uid)
+    .order("created_at", { ascending: true });
+  return (data ?? []).map((r) => mapAboutEntryRow(r as AboutEntryRow));
+}
+
+export async function getAboutEntryById(id: string): Promise<AboutEntry | null> {
+  const uid = await ownerId();
+  if (!uid) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("about_entries")
+    .select("*")
+    .eq("user_id", uid)
+    .eq("id", id)
+    .maybeSingle();
+  return data ? mapAboutEntryRow(data as AboutEntryRow) : null;
 }

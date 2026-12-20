@@ -3,8 +3,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import type { ToolInput, SettingsInput, ProjectInput, BlogInput, AboutSceneInput } from "@/lib/admin/types";
+import type { ToolInput, SettingsInput, ProjectInput, BlogInput, AboutSceneInput, AboutEntryInput } from "@/lib/admin/types";
 import { MAX_ABOUT_SCENES, validateAboutScene } from "@/lib/admin/about-scene";
+import { MAX_ABOUT_ENTRIES_PER_KIND, validateAboutEntry } from "@/lib/admin/about-entry";
 import { getOwnProfile, getBlogById } from "@/lib/admin/queries";
 import { resolvePublishedAt } from "@/lib/admin/publish";
 import { adminPath } from "@/lib/admin/paths";
@@ -439,6 +440,7 @@ async function revalidateAbout() {
   const own = await getOwnProfile();
   if (!own?.username) return;
   revalidatePath(adminPath(own.username, "/about"));
+  revalidatePath(adminPath(own.username, "/about/section-2"));
   revalidatePath(`/${own.username}/about`);
 }
 
@@ -497,6 +499,74 @@ export async function setAboutScenePublished(id: string, published: boolean): Pr
   if (!user) return { ok: false, error: NOT_AUTHORIZED };
   const { error } = await supabase
     .from("about_scenes")
+    .update({ published })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+// ─── About section 2: experience and education (per-tenant) ─────────────────
+
+export async function createAboutEntry(input: AboutEntryInput): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+
+  const checked = validateAboutEntry(input);
+  if (!checked.ok) return checked;
+
+  const { count } = await supabase
+    .from("about_entries")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .eq("kind", checked.value.kind);
+  if ((count ?? 0) >= MAX_ABOUT_ENTRIES_PER_KIND) {
+    return {
+      ok: false,
+      error: `You can list at most ${MAX_ABOUT_ENTRIES_PER_KIND} ${checked.value.kind} entries. Edit or delete one instead.`,
+    };
+  }
+
+  const { error } = await supabase
+    .from("about_entries")
+    .insert({ user_id: user.id, ...checked.value });
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+export async function updateAboutEntry(id: string, input: AboutEntryInput): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+
+  const checked = validateAboutEntry(input);
+  if (!checked.ok) return checked;
+
+  const { error } = await supabase
+    .from("about_entries")
+    .update(checked.value)
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+export async function deleteAboutEntry(id: string): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+  const { error } = await supabase.from("about_entries").delete().eq("id", id).eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  await revalidateAbout();
+  return { ok: true };
+}
+
+export async function setAboutEntryPublished(id: string, published: boolean): Promise<ActionResult> {
+  const { supabase, user } = await requireAdmin();
+  if (!user) return { ok: false, error: NOT_AUTHORIZED };
+  const { error } = await supabase
+    .from("about_entries")
     .update({ published })
     .eq("id", id)
     .eq("user_id", user.id);

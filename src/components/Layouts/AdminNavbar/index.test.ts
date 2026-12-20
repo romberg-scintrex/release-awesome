@@ -31,6 +31,15 @@ describe("admin navigation", () => {
     expect(SUBS.filter((sub) => !existsSync(pageFor(sub)))).toEqual([]);
   });
 
+  it("every About section links to a real page", () => {
+    const about = adminNavItems("alice").find((i) => i.label === "About");
+    expect(about?.children?.map((c) => c.href)).toEqual([
+      "/alice/admin/about",
+      "/alice/admin/about/section-2",
+    ]);
+    for (const sub of ["/about", "/about/section-2"]) expect(existsSync(pageFor(sub))).toBe(true);
+  });
+
   it("builds every href under the user's own admin path", () => {
     for (const item of adminNavItems("alice")) {
       expect(item.href).toMatch(/^\/alice\/admin(\/|$)/);
