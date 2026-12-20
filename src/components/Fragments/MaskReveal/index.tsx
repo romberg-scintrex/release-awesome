@@ -88,7 +88,7 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
             const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
             const fluid = new FluidSimulation(renderer, width, height);
 
-            // While the mask is fully shrunk the canvas is just the static back
+            // While the mask is fully shrunk the canvas is just the static front
             // image — the loop draws one frame and sleeps (idleDrawn) instead of
             // running the sim + composite at 60fps for nothing. Anything that
             // changes what that static frame should show must call wake().
@@ -99,19 +99,26 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
             canvas.addEventListener('webglcontextrestored', wake);
 
             const textureLoader = new THREE.TextureLoader();
-            // Feed the shader the real image aspect ratio once each texture decodes
-            // (the uImageResolution default below is just a first guess). Without
-            // this the cover-fit math uses a wrong aspect and mis-frames the
-            // subject for any portrait that isn't exactly 16:9.
-            const onImageLoad = (texture: THREE.Texture) => {
-                const img = texture.image as { width?: number; height?: number } | undefined;
-                if (img?.width && img?.height && maskSceneRef.current) {
-                    maskSceneRef.current.material.uniforms.uImageResolution.value.set(img.width, img.height);
-                }
-                wake();
-            };
-            const backTexture = textureLoader.load(heroBackURL, onImageLoad);
-            const frontTexture = textureLoader.load(heroFrontURL, onImageLoad);
+            // Feed the shader each image's OWN size once it decodes (the defaults
+            // below are only a first guess). The two layers are independent
+            // uploads: they may differ in resolution and aspect ratio, so each is
+            // cover-fitted by its own size. A single shared size made whichever
+            // image finished loading last dictate the framing of the other.
+            const onImageLoad = (uniform: 'uBackImageResolution' | 'uFrontImageResolution') =>
+                (texture: THREE.Texture) => {
+                    const img = texture.image as { width?: number; height?: number } | undefined;
+                    if (img?.width && img?.height && maskSceneRef.current) {
+                        maskSceneRef.current.material.uniforms[uniform].value.set(img.width, img.height);
+                    }
+                    wake();
+                };
+            const backTexture = textureLoader.load(heroBackURL, onImageLoad('uBackImageResolution'));
+            const frontTexture = textureLoader.load(heroFrontURL, onImageLoad('uFrontImageResolution'));
+            // Sample each at full quality: without anisotropic filtering a large
+            // photo drawn smaller than its pixels turns soft at oblique sampling.
+            const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+            backTexture.anisotropy = anisotropy;
+            frontTexture.anisotropy = anisotropy;
 
             const material = new THREE.ShaderMaterial({
                 uniforms: {
@@ -119,7 +126,9 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
                     uFrontTexture: { value: frontTexture },
                     uMaskTexture: { value: null },
                     uResolution: { value: new THREE.Vector2(width, height) },
-                    uImageResolution: { value: new THREE.Vector2(1920, 1080) }, // Default, will update on load
+                    // Per image, set on load. Defaults are a first guess only.
+                    uBackImageResolution: { value: new THREE.Vector2(1920, 1080) },
+                    uFrontImageResolution: { value: new THREE.Vector2(1920, 1080) },
                     uImageScale: { value: 1.0 }, // 1.0 = full cover, no shrink
                     uTime: { value: 0 },
                     uProgress: { value: 0 }, // hover grow/shrink (0 hidden → 1 revealed)
@@ -138,7 +147,8 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
                     uniform sampler2D uFrontTexture;
                     uniform sampler2D uMaskTexture;
                     uniform vec2 uResolution;
-                    uniform vec2 uImageResolution;
+                    uniform vec2 uBackImageResolution;
+                    uniform vec2 uFrontImageResolution;
                     uniform float uImageScale;
                     uniform float uTime;
                     uniform float uProgress;
@@ -248,16 +258,24 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
                             mask = smoothstep(0.35, 0.55, n * NOISE_STRENGTH + reveal);
                         }
 
-                        vec2 uv = getUv(vUv, uResolution, uImageResolution);
-                        uv = (uv - 0.5) / uImageScale + 0.5;
-                        vec4 back = texture2D(uBackTexture, uv);
-                        vec4 front = texture2D(uFrontTexture, uv);
+                        // Each layer is framed by its own aspect ratio and sampled at
+                        // its own resolution; neither follows the other's size.
+                        vec2 uvBack = getUv(vUv, uResolution, uBackImageResolution);
+                        uvBack = (uvBack - 0.5) / uImageScale + 0.5;
+                        vec2 uvFront = getUv(vUv, uResolution, uFrontImageResolution);
+                        uvFront = (uvFront - 0.5) / uImageScale + 0.5;
+                        vec4 back = texture2D(uBackTexture, uvBack);
+                        vec4 front = texture2D(uFrontTexture, uvFront);
                         // The textures are pre-cut PNGs with a real alpha channel
                         // (background removed via rembg), so transparency comes
                         // straight from alpha - no brightness keying. mix() blends
                         // rgb AND alpha, so the white shirt / bright suit stay solid
                         // while the removed background reveals the marquee behind.
-                        vec4 finalImage = mix(back, front, mask);
+                        // The FRONT layer is what the visitor sees; the BACK layer sits
+                        // behind it and is revealed where the cursor melts the front
+                        // away. (This was the other way round, so "front" and "back"
+                        // in the admin did the opposite of what they say.)
+                        vec4 finalImage = mix(front, back, mask);
 
                         gl_FragColor = vec4(finalImage.rgb, finalImage.a);
                     }
@@ -325,7 +343,7 @@ const MaskRevealHero = ({ profile }: MaskRevealHeroProps) => {
                 progressTarget = 0;
             };
 
-            // Reduced-motion users get the static resting frame (the back image),
+            // Reduced-motion users get the static resting frame (the front image),
             // but no pointer coupling — so the liquid reveal never animates.
             if (!reduceMotion) {
                 window.addEventListener('pointermove', onPointerMove);
