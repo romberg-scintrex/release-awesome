@@ -168,14 +168,14 @@ export function SettingsForm({ initial, userId }: { initial: SiteSettings; userI
             value={heroBackURL}
             onChange={setHeroBackURL}
             userId={userId}
-            hint="Background image of the WebGL mask-reveal hero."
+            hint="Sits behind the front layer and shows through where the cursor melts it away. Keeps its own size and quality."
           />
           <MediaUpload
             label="Desktop hero - front layer"
             value={heroFrontURL}
             onChange={setHeroFrontURL}
             userId={userId}
-            hint="Foreground image revealed on hover."
+            hint="What visitors see first, in front. Keeps its own size and quality: it does not have to match the back layer."
           />
         </div>
       </div>
