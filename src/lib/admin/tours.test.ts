@@ -15,7 +15,7 @@ const SOURCE = [...walk("src/app"), ...walk("src/components")].map((f) => readFi
 
 const IDS: TourId[] = [
   "dashboard", "projects", "projectForm", "blog", "blogForm",
-  "tools", "toolForm", "about", "aboutForm", "testimonials", "settings", "account",
+  "tools", "toolForm", "about", "aboutForm", "about2", "about2Form", "testimonials", "settings", "account",
 ];
 
 describe("tourForPath", () => {
@@ -31,6 +31,9 @@ describe("tourForPath", () => {
     ["/alice/admin/about", "about"],
     ["/alice/admin/about/new", "aboutForm"],
     ["/alice/admin/about/xyz", "aboutForm"],
+    ["/alice/admin/about/section-2", "about2"],
+    ["/alice/admin/about/section-2/new", "about2Form"],
+    ["/alice/admin/about/section-2/abc-123", "about2Form"],
     ["/alice/admin/testimonials", "testimonials"],
     ["/alice/admin/settings", "settings"],
     ["/alice/admin/account", "account"],

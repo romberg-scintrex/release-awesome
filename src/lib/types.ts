@@ -86,6 +86,24 @@ export interface SiteSettings {
   stats: Stat[]; /** Editable headline stats (GPA, projects shipped, …) for the About section. */
 }
 
+export type AboutEntryKind = "experience" | "education";
+
+/** One line of an About page's section 2: a job, or a degree. */
+export interface AboutEntry {
+  id: string;
+  kind: AboutEntryKind;
+  /** Role (experience) or degree / programme (education). */
+  title: string;
+  organization: string;
+  location: string;
+  startYear: number;
+  /** null with `current` false: no end year was given. */
+  endYear: number | null;
+  current: boolean;
+  description: string;
+  published: boolean;
+}
+
 export type ToolKind = "embedded" | "external";
 
 /**

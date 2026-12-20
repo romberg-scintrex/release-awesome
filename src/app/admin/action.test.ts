@@ -70,6 +70,10 @@ import {
   updateBlog,
   deleteBlog,
   setBlogPublished,
+  createAboutEntry,
+  updateAboutEntry,
+  deleteAboutEntry,
+  setAboutEntryPublished,
 } from "./action";
 
 const PROJECT = {
@@ -302,5 +306,56 @@ describe("property-based", () => {
       }),
       { numRuns: 200 },
     );
+  });
+});
+
+describe("about section 2 entries", () => {
+  const ENTRY = {
+    kind: "experience" as const,
+    title: "Backend Engineer",
+    organization: "Acme",
+    location: "",
+    startYear: "2021",
+    endYear: "",
+    current: true,
+    description: "",
+    published: true,
+  };
+
+  it("refuses a signed-out caller and touches nothing", async () => {
+    h.user = null;
+    for (const r of [
+      await createAboutEntry(ENTRY),
+      await updateAboutEntry("e1", ENTRY),
+      await deleteAboutEntry("e1"),
+      await setAboutEntryPublished("e1", true),
+    ]) {
+      expect(r.ok).toBe(false);
+    }
+    expect(h.calls).toBe(0);
+  });
+
+  it("an insert carries the signed-in user as owner, whatever the input says", async () => {
+    const forged = { ...ENTRY, user_id: "someone-else", userId: "someone-else" } as typeof ENTRY;
+    expect((await createAboutEntry(forged)).ok).toBe(true);
+    expect(h.captured.payload?.user_id).toBe("owner-1");
+    expect(h.captured.payload).toMatchObject({ kind: "experience", start_year: 2021, is_current: true, end_year: null });
+  });
+
+  it("update, delete and publish are scoped to the owner as well as the id", async () => {
+    await updateAboutEntry("e1", ENTRY);
+    expect(h.captured.eq).toEqual(expect.arrayContaining([["id", "e1"], ["user_id", "owner-1"]]));
+    h.captured.eq = [];
+    await deleteAboutEntry("e1");
+    expect(h.captured.eq).toEqual(expect.arrayContaining([["id", "e1"], ["user_id", "owner-1"]]));
+    h.captured.eq = [];
+    await setAboutEntryPublished("e1", false);
+    expect(h.captured.eq).toEqual(expect.arrayContaining([["id", "e1"], ["user_id", "owner-1"]]));
+  });
+
+  it("rejects invalid input before it reaches the database", async () => {
+    const r = await createAboutEntry({ ...ENTRY, startYear: "20" });
+    expect(r.ok).toBe(false);
+    expect(h.calls).toBe(0);
   });
 });
