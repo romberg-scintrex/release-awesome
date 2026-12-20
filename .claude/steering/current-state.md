@@ -92,6 +92,13 @@ Branch `0024` (chore-small-fixes: S1, S2, S4, S7). S1 (dashboard counts, 0021), 
 deleted, 0023) and S4 (`.bak`, `coverage.out`, 0023) were already done by earlier branches. New here
 (S7): removed `class-variance-authority`, `autoprefixer`, `tailwindcss-animate`, and the dead
 `TELEGRAM_*` lines in `.env.local.example` (nothing reads them). No migration, no behaviour change.
+
+Branch `0025` (about-sections, ADR-031, `specs/about-sections`): **one migration, `0012_about_entries.sql`,
+not applied by anyone yet.** About admin is now a two-child menu group: Section 1 = scenes (`/about`),
+Section 2 = experience and education (`/about/section-2`, table `about_entries`). The public About page
+shows section 2 only when an entry is published. Adds `HelpTip` tooltips, a guide panel and tours for both
+pages. Safe to deploy before the migration (queries return empty; the indexing count treats the table as
+optional). The SQL test passes on PGlite with stand-in auth, **not on Supabase**; no browser check was done.
 - **Still the operator's:** enable Supabase CAPTCHA; the rate limiter remains per-instance (ADR-011).
 - Not done: a per-portfolio `lastModified` beyond the profile's, a sitemap index for > 5000
   tenants, and any automated detection of spam content.

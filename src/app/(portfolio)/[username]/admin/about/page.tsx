@@ -4,6 +4,9 @@ import { getListAboutScenes } from "@/lib/admin/queries";
 import { MAX_ABOUT_SCENES } from "@/lib/admin/about-scene";
 import { adminPath } from "@/lib/admin/paths";
 import { AboutSceneRowActions } from "@/components/Fragments/AboutSceneRowActions";
+import { AboutGuide } from "@/components/Fragments/AboutGuide";
+import { AboutTabs } from "@/components/Fragments/AboutTabs";
+import { HelpTip } from "@/components/Elements/HelpTip";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +19,14 @@ export default async function AdminAbout({ params }: { params: Promise<{ usernam
     <div>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">About</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">About · Your story</h1>
           <p className="mt-1 text-sm text-ink-400">
-            The story on your About page, told in up to {MAX_ABOUT_SCENES} scenes. {scenes.length} of{" "}
-            {MAX_ABOUT_SCENES} used.
+            Section 1 of your About page: your story, told in up to {MAX_ABOUT_SCENES} scenes.{" "}
+            <HelpTip label="What is a scene?">
+              A scene is one screen of the story. Visitors move through them by scrolling, so keep each
+              to one idea.
+            </HelpTip>{" "}
+            {scenes.length} of {MAX_ABOUT_SCENES} used.
           </p>
         </div>
         {!full && (
@@ -33,6 +40,9 @@ export default async function AdminAbout({ params }: { params: Promise<{ usernam
           </Link>
         )}
       </header>
+
+      <AboutTabs username={username} active={1} />
+      <AboutGuide section={1} defaultOpen={scenes.length === 0} />
 
       {scenes.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-black/15 p-12 text-center text-sm text-ink-400 dark:border-white/15">

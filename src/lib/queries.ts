@@ -9,7 +9,7 @@
  * `admin/queries.ts` (owner-scoped reads). It does no I/O.
  */
 import { resolveSurface } from "@/lib/tool-surface";
-import type { Testimonial, Tool, ToolKind, GalleryItem, Project, ProjectCategory, AboutScene } from "@/lib/types";
+import type { AboutEntry, AboutEntryKind, Testimonial, Tool, ToolKind, GalleryItem, Project, ProjectCategory, AboutScene } from "@/lib/types";
 
 export interface ProjectRow {
   id: string;
@@ -146,3 +146,31 @@ export function mapAboutSceneRow(r: AboutSceneRow): AboutScene {
 }
 
 /** Lightweight anon client for public reads (no cookies → pages stay cacheable). */
+
+export interface AboutEntryRow {
+  id: string;
+  kind: string;
+  title: string;
+  organization?: string | null;
+  location?: string | null;
+  start_year: number;
+  end_year?: number | null;
+  is_current?: boolean | null;
+  description?: string | null;
+  published?: boolean | null;
+}
+
+export function mapAboutEntryRow(r: AboutEntryRow): AboutEntry {
+  return {
+    id: r.id,
+    kind: (r.kind === "education" ? "education" : "experience") as AboutEntryKind,
+    title: r.title,
+    organization: r.organization ?? "",
+    location: r.location ?? "",
+    startYear: r.start_year,
+    endYear: r.end_year ?? null,
+    current: Boolean(r.is_current),
+    description: r.description ?? "",
+    published: r.published !== false,
+  };
+}

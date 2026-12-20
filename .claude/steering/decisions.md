@@ -572,3 +572,18 @@ and `blog` stay in `ROOT_STATIC_SEGMENTS` and `reserved_usernames` so no tenant 
 0011 drops `posts` and `site_settings`; it is destructive and is applied by the operator after
 the code is deployed. The operator's own portfolio, if wanted, is an ordinary tenant at `/:username`.
 
+## ADR-031 — About section 2 is a table of entries, shown when one is published
+
+**Status:** Accepted. Spec: `specs/about-sections`.
+
+**Context.** Tenant About pages lost the operator's hard-coded timeline in 0021 because there was
+no per-tenant model for it. Owners need to list experience and education.
+
+**Decision.** One `about_entries` table (migration 0012) with `kind`, years rather than dates,
+per-row `published`, a 10-per-kind trigger and owner-only RLS. Section 2 renders on the public About
+page if and only if a published entry exists; order is derived from the years. The admin About menu
+becomes a group (Section 1 = scenes, Section 2 = entries), with a guide panel, `?` tooltips and tours.
+
+**Consequences.** One more table to cascade on account deletion (it does, by FK). The page contains
+only what the owner typed, rendered as text. Before 0012 is applied the feature is invisible, not broken.
+
